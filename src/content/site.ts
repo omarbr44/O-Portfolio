@@ -36,7 +36,7 @@ export const SITE_CONTENT: SiteContent = {
     { label: "تواصل", href: "#contact" },
   ],
   hero: {
-    eyebrow: "عمر بارجاء — تطوير الواجهات",
+    eyebrow: "هندسة وتطوير الواجهات",
     headlineLines: ["واجهات رقمية", "بصياغة استثنائية"],
     ctaLabel: "استكشف الأعمال المختارة",
     ctaHref: "#work",

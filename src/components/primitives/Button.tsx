@@ -12,13 +12,13 @@ type ButtonVariant = "primary" | "ghost";
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    "bg-white text-[#07080A] border border-white hover:bg-transparent hover:text-white",
+    "bg-white text-[#07080A] border border-white hover:bg-transparent hover:text-white font-medium",
   ghost:
-    "bg-transparent text-white border border-white/40 hover:bg-white hover:text-[#07080A]",
+    "bg-transparent text-white border border-white/35 hover:bg-white hover:text-[#07080A] font-light",
 };
 
 const BASE_CLASSES =
-  "inline-flex items-center justify-center rounded-none px-10 py-4 text-[13px] md:text-sm font-medium tracking-normal [word-spacing:0.12em] transition-colors duration-300 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#07080A]";
+  "inline-flex items-center justify-center rounded-none px-9 py-2.5 text-xs md:text-[13px] tracking-normal [word-spacing:0.1em] transition-colors duration-300 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#07080A]";
 
 interface CommonProps {
   readonly variant?: ButtonVariant;

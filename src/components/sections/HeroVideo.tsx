@@ -2,12 +2,13 @@
 
 /**
  * @module src/components/sections/HeroVideo
- * @purpose Renders an instant-LCP hero poster and upgrades to dual-tier muted video with edge blending and offscreen auto-pause.
- * @deps react, next/image, @/src/lib/cn
- * @invariants Always render static poster underneath; never mount video under reduced motion or Save-Data; pause when offscreen.
+ * @purpose Renders an instant-LCP hero poster and upgrades to dual-tier muted video synchronized with IntroContext Beat 4.
+ * @deps react, next/image, @/src/components/providers/IntroContext, @/src/lib/cn
+ * @invariants Always signal poster readiness; pause at 0 until Beat 4; never mount video under reduced motion or Save-Data.
  */
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import { hasReachedPhase, useIntro } from "@/src/components/providers/IntroContext";
 import { cn } from "@/src/lib/cn";
 
 type VideoTier = "desktop" | "mobile";
@@ -25,9 +26,20 @@ const VIDEO_SOURCES: Record<VideoTier, { webm: string; mp4: string }> = {
 
 export function HeroVideo() {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const posterRef = useRef<HTMLImageElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const { phase, markPosterReady } = useIntro();
+
   const [tier, setTier] = useState<VideoTier | null>(null);
   const [isVideoReady, setIsVideoReady] = useState(false);
+
+  const isVideoVisible = hasReachedPhase(phase, "video");
+
+  useEffect(() => {
+    if (posterRef.current?.complete) {
+      markPosterReady();
+    }
+  }, [markPosterReady]);
 
   useEffect(() => {
     const prefersReducedMotion = window.matchMedia(
@@ -63,6 +75,27 @@ export function HeroVideo() {
       });
     }
 
+    if (!isVideoVisible) {
+      video.pause();
+      if (video.currentTime !== 0) {
+        video.currentTime = 0;
+      }
+      return () => {
+        if (readyFrameId !== undefined) {
+          window.cancelAnimationFrame(readyFrameId);
+        }
+      };
+    }
+
+    if (phase === "video") {
+      video.play().catch(() => {});
+      return () => {
+        if (readyFrameId !== undefined) {
+          window.cancelAnimationFrame(readyFrameId);
+        }
+      };
+    }
+
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (!entry) return;
@@ -82,7 +115,7 @@ export function HeroVideo() {
       }
       observer.disconnect();
     };
-  }, [tier]);
+  }, [tier, phase, isVideoVisible]);
 
   const sources = tier ? VIDEO_SOURCES[tier] : null;
 
@@ -91,20 +124,26 @@ export function HeroVideo() {
       ref={containerRef}
       className="absolute inset-0 z-0 flex items-center justify-center overflow-hidden bg-[#07080A]"
     >
-      <div className="relative h-full w-full [@media(min-aspect-ratio:16/9)]:w-auto [@media(min-aspect-ratio:16/9)]:aspect-video">
+      <div
+        className={cn(
+          "relative h-full w-full [@media(min-aspect-ratio:16/9)]:w-auto [@media(min-aspect-ratio:16/9)]:aspect-video will-change-[transform,opacity] transition-[transform,opacity] duration-[1100ms] ease-[cubic-bezier(0.22,1,0.36,1)]",
+          isVideoVisible ? "opacity-100 scale-100" : "opacity-0 scale-[1.035]"
+        )}
+      >
         <Image
+          ref={posterRef}
           src="/videos/hero-poster.webp"
           alt=""
           fill
           priority
           sizes="100vw"
+          onLoad={markPosterReady}
           className="object-cover object-[52%_35%] [@media(min-aspect-ratio:16/9)]:object-contain [@media(min-aspect-ratio:16/9)]:object-center"
         />
 
         {sources && (
           <video
             ref={videoRef}
-            autoPlay
             loop
             muted
             playsInline

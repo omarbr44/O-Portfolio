@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { IntroCurtain } from "@/src/components/layout/IntroCurtain";
+import { IntroProvider } from "@/src/components/providers/IntroContext";
 import { MotionProvider } from "@/src/components/providers/MotionProvider";
 import { SmoothScroll } from "@/src/components/providers/SmoothScroll";
 import { SITE_CONTENT } from "@/src/content/site";
@@ -14,9 +16,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="ar" dir="rtl" className={`${fontVariables} h-full`}>
       <body className="min-h-full flex flex-col bg-[#07080A] text-[#F3F4F6] antialiased selection:bg-[#F59E0B]/30 selection:text-white">
-        <SmoothScroll>
-          <MotionProvider>{children}</MotionProvider>
-        </SmoothScroll>
+        <IntroProvider>
+          <IntroCurtain />
+          <SmoothScroll>
+            <MotionProvider>{children}</MotionProvider>
+          </SmoothScroll>
+        </IntroProvider>
       </body>
     </html>
   );

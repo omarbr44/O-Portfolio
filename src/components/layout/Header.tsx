@@ -2,19 +2,25 @@
 
 /**
  * @module src/components/layout/Header
- * @purpose Renders the fixed 3-point RTL floating header and manages the navigation overlay state.
- * @deps react, next/link, @phosphor-icons/react, @/src/components/primitives/Container, @/src/components/layout/NavOverlay, @/src/content/site
- * @invariants Keep transparent backdrop and strict 3-column grid so center wordmark stays dead-center.
+ * @purpose Renders the fixed 3-point RTL floating header synchronized with the intro reveal phases.
+ * @deps react, next/link, @phosphor-icons/react, @/src/components/primitives/Container, @/src/components/layout/NavOverlay, @/src/components/providers/IntroContext, @/src/content/site, @/src/lib/cn
+ * @invariants Keep transparent backdrop and strict 3-column grid; wordmark must match IntroCurtain font-light and leading-none.
  */
 import { useCallback, useState } from "react";
 import Link from "next/link";
 import { EnvelopeSimple } from "@phosphor-icons/react";
 import { NavOverlay } from "@/src/components/layout/NavOverlay";
 import { Container } from "@/src/components/primitives/Container";
+import { hasReachedPhase, useIntro } from "@/src/components/providers/IntroContext";
 import { SITE_CONTENT } from "@/src/content/site";
+import { cn } from "@/src/lib/cn";
 
 export function Header() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const { phase, headerWordmarkRef } = useIntro();
+
+  const isWordmarkVisible = hasReachedPhase(phase, "black");
+  const areSideButtonsVisible = hasReachedPhase(phase, "copy");
 
   const handleClose = useCallback(() => {
     setIsMenuOpen(false);
@@ -25,7 +31,14 @@ export function Header() {
       <header className="fixed inset-x-0 top-0 z-40 pt-[max(1.25rem,env(safe-area-inset-top))] pb-4 md:py-6">
         <Container>
           <div className="grid grid-cols-3 items-center">
-            <div className="justify-self-start">
+            <div
+              className={cn(
+                "justify-self-start transition-[transform,opacity] duration-500 ease-out",
+                areSideButtonsVisible
+                  ? "opacity-100 translate-y-0"
+                  : "opacity-0 -translate-y-1.5 pointer-events-none"
+              )}
+            >
               <button
                 type="button"
                 aria-label={
@@ -55,12 +68,27 @@ export function Header() {
 
             <Link
               href="/"
-              className="justify-self-center font-light text-lg md:text-xl leading-none text-white/95 tracking-normal [text-shadow:0_2px_18px_rgba(0,0,0,0.95)] transition-opacity duration-300 hover:opacity-75 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white focus-visible:ring-offset-4 focus-visible:ring-offset-[#07080A]"
+              className={cn(
+                "justify-self-center focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white focus-visible:ring-offset-4 focus-visible:ring-offset-[#07080A]",
+                isWordmarkVisible ? "opacity-100" : "opacity-0 pointer-events-none"
+              )}
             >
-              {SITE_CONTENT.brand}
+              <span
+                ref={headerWordmarkRef}
+                className="inline-block font-light text-lg md:text-xl leading-none text-white/95 tracking-normal [text-shadow:0_2px_18px_rgba(0,0,0,0.95)] transition-opacity duration-300 hover:opacity-75"
+              >
+                {SITE_CONTENT.brand}
+              </span>
             </Link>
 
-            <div className="justify-self-end">
+            <div
+              className={cn(
+                "justify-self-end transition-[transform,opacity] duration-500 ease-out",
+                areSideButtonsVisible
+                  ? "opacity-100 translate-y-0"
+                  : "opacity-0 -translate-y-1.5 pointer-events-none"
+              )}
+            >
               <a
                 href="#contact"
                 aria-label={SITE_CONTENT.uiLabels.contactTrigger}

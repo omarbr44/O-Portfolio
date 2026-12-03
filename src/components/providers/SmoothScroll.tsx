@@ -2,12 +2,13 @@
 
 /**
  * @module src/components/providers/SmoothScroll
- * @purpose Provides Lenis smooth scrolling synchronized with GSAP's ticker loop.
- * @deps react, lenis/react, @/src/lib/gsap
+ * @purpose Provides Lenis smooth scrolling synchronized with GSAP's ticker loop and intro scroll locking.
+ * @deps react, lenis/react, @/src/lib/gsap, @/src/components/providers/IntroContext
  * @invariants Maintain a single RAF loop via gsap.ticker; skip smooth interpolation for reduced motion.
  */
 import { type ReactNode, useEffect, useRef } from "react";
 import { type LenisRef, ReactLenis } from "lenis/react";
+import { useIntro } from "@/src/components/providers/IntroContext";
 import { gsap, ScrollTrigger } from "@/src/lib/gsap";
 
 interface SmoothScrollProps {
@@ -16,6 +17,8 @@ interface SmoothScrollProps {
 
 export function SmoothScroll({ children }: SmoothScrollProps) {
   const lenisRef = useRef<LenisRef | null>(null);
+  const isDestroyedRef = useRef(false);
+  const { isScrollLocked } = useIntro();
 
   useEffect(() => {
     const lenis = lenisRef.current?.lenis;
@@ -26,6 +29,7 @@ export function SmoothScroll({ children }: SmoothScrollProps) {
     );
     if (reducedMotionQuery.matches) {
       // Tear down Lenis listeners so native instant scrolling applies.
+      isDestroyedRef.current = true;
       lenis.destroy();
       return;
     }
@@ -48,6 +52,25 @@ export function SmoothScroll({ children }: SmoothScrollProps) {
       lenis.off("scroll", handleScroll);
     };
   }, []);
+
+  useEffect(() => {
+    const lenis = isDestroyedRef.current ? undefined : lenisRef.current?.lenis;
+
+    if (isScrollLocked) {
+      lenis?.stop();
+      document.documentElement.style.overflow = "hidden";
+    } else {
+      document.documentElement.style.overflow = "";
+      lenis?.start();
+    }
+
+    return () => {
+      document.documentElement.style.overflow = "";
+      if (!isDestroyedRef.current) {
+        lenis?.start();
+      }
+    };
+  }, [isScrollLocked]);
 
   return (
     <ReactLenis

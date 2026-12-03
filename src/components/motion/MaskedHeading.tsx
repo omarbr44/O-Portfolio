@@ -10,7 +10,7 @@ import { useRef } from "react";
 import { useGSAP } from "@gsap/react";
 import { cn } from "@/src/lib/cn";
 import { gsap } from "@/src/lib/gsap";
-import { DURATIONS, GSAP_EASE_EDITORIAL, STAGGERS } from "@/src/lib/motion-tokens";
+import { GSAP_EASE_EDITORIAL, STAGGERS } from "@/src/lib/motion-tokens";
 
 type HeadingTag = "h1" | "h2" | "h3";
 
@@ -19,6 +19,7 @@ interface MaskedHeadingProps {
   readonly as?: HeadingTag;
   readonly delay?: number;
   readonly triggerOnScroll?: boolean;
+  readonly play?: boolean;
   readonly className?: string;
 }
 
@@ -27,6 +28,7 @@ export function MaskedHeading({
   as: Tag = "h1",
   delay = 0,
   triggerOnScroll = false,
+  play = true,
   className,
 }: MaskedHeadingProps) {
   const containerRef = useRef<HTMLHeadingElement | null>(null);
@@ -48,13 +50,14 @@ export function MaskedHeading({
 
       mm.add("(prefers-reduced-motion: no-preference)", () => {
         gsap.set(lineElements, { yPercent: 105, opacity: 0 });
+        if (!play) return;
 
         const runReveal = () => {
           if (cancelled) return;
           gsap.to(lineElements, {
             yPercent: 0,
             opacity: 1,
-            duration: DURATIONS.slow,
+            duration: 0.8,
             ease: GSAP_EASE_EDITORIAL,
             stagger: STAGGERS.base,
             delay,
@@ -83,7 +86,7 @@ export function MaskedHeading({
         mm.revert();
       };
     },
-    { scope: containerRef, dependencies: [delay, triggerOnScroll, lines] }
+    { scope: containerRef, dependencies: [delay, triggerOnScroll, lines, play] }
   );
 
   return (

@@ -9,6 +9,7 @@
 import { type MouseEvent, useEffect } from "react";
 import { useLenis } from "lenis/react";
 import { AnimatePresence, m } from "motion/react";
+import { SocialRail } from "@/src/components/primitives/SocialRail";
 import { SITE_CONTENT } from "@/src/content/site";
 import { DURATIONS, EASE_EDITORIAL, STAGGERS } from "@/src/lib/motion-tokens";
 
@@ -110,9 +111,10 @@ export function NavOverlay({ isOpen, onClose }: NavOverlayProps) {
               ease: EASE_EDITORIAL,
               delay: SITE_CONTENT.navLinks.length * STAGGERS.tight,
             }}
-            className="mt-12 flex flex-col items-center gap-4"
+            className="mt-12 flex flex-col items-center gap-5"
           >
             <span aria-hidden="true" className="block h-px w-12 bg-white/15" />
+            <SocialRail orientation="horizontal" />
             <span className="opacity-50 text-xs tracking-normal text-white">
               {SITE_CONTENT.brand}
             </span>

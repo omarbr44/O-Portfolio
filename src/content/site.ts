@@ -3,6 +3,14 @@ export interface NavLink {
   readonly href: string;
 }
 
+export type SocialId = "github" | "linkedin" | "x";
+
+export interface SocialLink {
+  readonly id: SocialId;
+  readonly href: string;
+  readonly ariaLabel: string;
+}
+
 export interface SiteContent {
   readonly brand: string;
   readonly metadata: {
@@ -10,6 +18,7 @@ export interface SiteContent {
     readonly description: string;
   };
   readonly navLinks: readonly NavLink[];
+  readonly socials: readonly SocialLink[];
   readonly hero: {
     readonly eyebrow: string;
     readonly headlineLines: readonly [string, string];
@@ -34,6 +43,23 @@ export const SITE_CONTENT: SiteContent = {
     { label: "الأعمال", href: "#work" },
     { label: "المنهجية", href: "#approach" },
     { label: "تواصل", href: "#contact" },
+  ],
+  socials: [
+    {
+      id: "github",
+      href: "https://github.com/omarbaraja",
+      ariaLabel: "حساب عمر بارجاء على GitHub",
+    },
+    {
+      id: "linkedin",
+      href: "https://linkedin.com/in/omarbaraja",
+      ariaLabel: "حساب عمر بارجاء على LinkedIn",
+    },
+    {
+      id: "x",
+      href: "https://x.com/omarbaraja",
+      ariaLabel: "حساب عمر بارجاء على X",
+    },
   ],
   hero: {
     eyebrow: "هندسة وتطوير الواجهات",

@@ -1,11 +1,11 @@
 /**
  * @module src/components/sections/Hero
- * @purpose Renders the full-bleed asymmetric cyber-noir hero with dual-tier video, localized lockup shadow, and Readex Pro Arabic lockup.
+ * @purpose Renders the full-bleed asymmetric cyber-noir hero with dual-tier video, localized lockup shadow, Arabic lockup, and left social rail.
  * @deps @/src/components/sections/HeroVideo, @/src/components/primitives/Container, @/src/components/sections/HeroLockup
- * @invariants Server Component; keep strict z-index layering and asymmetric RTL bottom-start anchoring.
+ * @invariants Server Component; keep strict z-index layering and bottom-baseline alignment.
  */
 import { Container } from "@/src/components/primitives/Container";
-import { HeroLockup } from "@/src/components/sections/HeroLockup";
+import { HeroLockup, HeroSocialRail } from "@/src/components/sections/HeroLockup";
 import { HeroVideo } from "@/src/components/sections/HeroVideo";
 
 export function Hero() {
@@ -20,8 +20,9 @@ export function Hero() {
       </div>
 
       <div className="relative z-20 w-full">
-        <Container className="flex flex-col items-start text-start pb-[10dvh] md:pb-[12dvh]">
+        <Container className="flex items-end justify-between w-full pb-[10dvh] md:pb-[12dvh]">
           <HeroLockup />
+          <HeroSocialRail />
         </Container>
       </div>
     </section>

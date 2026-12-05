@@ -4,24 +4,18 @@
  * @module src/components/providers/SmoothScroll
  * @purpose Provides Lenis smooth scrolling synchronized with GSAP's ticker loop and intro scroll locking.
  * @deps react, lenis/react, @/src/lib/gsap, @/src/components/providers/IntroContext
- * @invariants Maintain a single RAF loop via gsap.ticker; skip smooth interpolation for reduced motion.
+ * @invariants Subscribe to useLenis() so GSAP ticker always binds once Lenis initializes; skip smooth interpolation for reduced motion.
  */
 import { type ReactNode, useEffect, useRef } from "react";
-import { type LenisRef, ReactLenis } from "lenis/react";
+import { ReactLenis, useLenis } from "lenis/react";
 import { useIntro } from "@/src/components/providers/IntroContext";
 import { gsap, ScrollTrigger } from "@/src/lib/gsap";
 
-interface SmoothScrollProps {
-  readonly children: ReactNode;
-}
-
-export function SmoothScroll({ children }: SmoothScrollProps) {
-  const lenisRef = useRef<LenisRef | null>(null);
+function LenisGsapBridge({ isScrollLocked }: { readonly isScrollLocked: boolean }) {
+  const lenis = useLenis();
   const isDestroyedRef = useRef(false);
-  const { isScrollLocked } = useIntro();
 
   useEffect(() => {
-    const lenis = lenisRef.current?.lenis;
     if (!lenis) return;
 
     const reducedMotionQuery = window.matchMedia(
@@ -33,6 +27,8 @@ export function SmoothScroll({ children }: SmoothScrollProps) {
       lenis.destroy();
       return;
     }
+
+    isDestroyedRef.current = false;
 
     const updateLenis = (time: number) => {
       lenis.raf(time * 1000);
@@ -51,10 +47,10 @@ export function SmoothScroll({ children }: SmoothScrollProps) {
       gsap.ticker.remove(updateLenis);
       lenis.off("scroll", handleScroll);
     };
-  }, []);
+  }, [lenis]);
 
   useEffect(() => {
-    const lenis = isDestroyedRef.current ? undefined : lenisRef.current?.lenis;
+    if (isDestroyedRef.current) return;
 
     if (isScrollLocked) {
       lenis?.stop();
@@ -70,14 +66,21 @@ export function SmoothScroll({ children }: SmoothScrollProps) {
         lenis?.start();
       }
     };
-  }, [isScrollLocked]);
+  }, [lenis, isScrollLocked]);
+
+  return null;
+}
+
+interface SmoothScrollProps {
+  readonly children: ReactNode;
+}
+
+export function SmoothScroll({ children }: SmoothScrollProps) {
+  const { isScrollLocked } = useIntro();
 
   return (
-    <ReactLenis
-      root
-      options={{ autoRaf: false, lerp: 0.09, syncTouch: false }}
-      ref={lenisRef}
-    >
+    <ReactLenis root options={{ autoRaf: false, lerp: 0.09, syncTouch: false }}>
+      <LenisGsapBridge isScrollLocked={isScrollLocked} />
       {children}
     </ReactLenis>
   );

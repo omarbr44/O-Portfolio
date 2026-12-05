@@ -2,19 +2,20 @@
 
 /**
  * @module src/components/sections/SelectedWork
- * @purpose Renders Selected Work as a 4-project desktop pinned cross-cut stage with a stationary carved bay and mobile/reduced-motion vertical stack.
- * @deps react, next/image, next/link, @gsap/react, @/src/components/primitives/Container, @/src/content/projects, @/src/lib/cn, @/src/lib/fonts, @/src/lib/gsap
+ * @purpose Renders Selected Work as a 4-project desktop pinned Macro Iris Bloom stage with mobile/reduced-motion fallback.
+ * @deps react, next/image, next/link, @gsap/react, lenis/react, @/src/components/primitives/Container, @/src/content/projects, @/src/lib/cn, @/src/lib/fonts, @/src/lib/gsap
  * @invariants Never mount aperture video on touch/reduced-motion; guard activeIndex updates to prevent 60fps re-renders; animate compositor properties only.
  */
 import { type PointerEvent, useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useGSAP } from "@gsap/react";
+import { useLenis } from "lenis/react";
 import { Container } from "@/src/components/primitives/Container";
 import { PROJECTS, WORK_SECTION, WORK_UI } from "@/src/content/projects";
 import { cn } from "@/src/lib/cn";
 import { mrDafoe } from "@/src/lib/fonts";
-import { gsap, type ScrollTrigger } from "@/src/lib/gsap";
+import { gsap, ScrollTrigger } from "@/src/lib/gsap";
 
 const RESTING_APERTURE_CLIP = "circle(14px at 28px 28px)";
 const MICRO_GRAIN_BACKGROUND =
@@ -33,7 +34,7 @@ const CHAPTER_PROGRESS = PROJECTS.map((_, idx) => {
   return (plateauEnd - PLATEAU_DWELL * 0.5) / TOTAL_DURATION;
 });
 
-// Normalized wipe midpoints where each incoming stage crosses ~50% viewport height.
+// Normalized wipe midpoints where each incoming stage crosses ~50% transition progress.
 const WIPE_MIDPOINTS = PROJECTS.slice(0, -1).map((_, idx) => {
   const wipeStart = INITIAL_DWELL + idx * (WIPE_DURATION + PLATEAU_DWELL);
   return (wipeStart + WIPE_DURATION * 0.5) / TOTAL_DURATION;
@@ -128,7 +129,10 @@ function MobileStageStack() {
 }
 
 export function SelectedWork() {
+  const lenis = useLenis();
   const desktopPinRef = useRef<HTMLDivElement | null>(null);
+  const stageFrameRef = useRef<HTMLDivElement | null>(null);
+  const bayShellRef = useRef<HTMLDivElement | null>(null);
   const stRef = useRef<ScrollTrigger | null>(null);
 
   const stageLayerRefs = useRef<(HTMLDivElement | null)[]>([]);
@@ -286,27 +290,46 @@ export function SelectedWork() {
             });
           }
 
+          const getIrisMetrics = () => {
+            const frameRect = stageFrameRef.current?.getBoundingClientRect();
+            const bayRect = bayShellRef.current?.getBoundingClientRect();
+            if (!frameRect || !bayRect) {
+              return { cx: 160, cy: 500, maxR: 1800 };
+            }
+            const cx = Math.round(
+              bayRect.left - frameRect.left + bayRect.width * 0.5
+            );
+            const cy = Math.round(
+              bayRect.top - frameRect.top + bayRect.height * 0.5
+            );
+            const maxR =
+              Math.ceil(Math.hypot(frameRect.width, frameRect.height)) + 40;
+            return { cx, cy, maxR };
+          };
+
+          const initialIris = getIrisMetrics();
+
           PROJECTS.forEach((_, idx) => {
             const layer = stageLayerRefs.current[idx];
             const parallax = stageParallaxRefs.current[idx];
             const veil = stageVeilRefs.current[idx];
 
+            if (veil) {
+              gsap.set(veil, { opacity: 0 });
+            }
+
             if (layer) {
               gsap.set(layer, {
                 clipPath:
                   idx === 0
-                    ? "inset(0% 0% 0% 0%)"
-                    : "inset(100% 0% 0% 0%)",
+                    ? `circle(${initialIris.maxR}px at ${initialIris.cx}px ${initialIris.cy}px)`
+                    : `circle(0px at ${initialIris.cx}px ${initialIris.cy}px)`,
+                opacity: 1,
+                scale: 1,
               });
             }
             if (parallax) {
-              gsap.set(parallax, {
-                yPercent: idx === 0 ? 0 : -6,
-                scale: idx === 0 ? 1 : 1.07,
-              });
-            }
-            if (veil) {
-              gsap.set(veil, { opacity: 0 });
+              gsap.set(parallax, { scale: idx === 0 ? 1 : 1.08 });
             }
           });
 
@@ -318,6 +341,7 @@ export function SelectedWork() {
               pin: true,
               scrub: 0.65,
               anticipatePin: 1,
+              invalidateOnRefresh: true,
               onEnter: () => {
                 if (!hasEnteredWorkRef.current) {
                   hasEnteredWorkRef.current = true;
@@ -346,34 +370,42 @@ export function SelectedWork() {
 
           stRef.current = tl.scrollTrigger ?? null;
 
-          // Project 0 initial resting dwell before first cross-cut wipe.
+          // Project 0 initial resting dwell before first transition.
           tl.to({}, { duration: INITIAL_DWELL });
 
           for (let i = 0; i < PROJECTS.length - 1; i += 1) {
             const incomingLayer = stageLayerRefs.current[i + 1];
             const incomingParallax = stageParallaxRefs.current[i + 1];
-            const outgoingParallax = stageParallaxRefs.current[i];
+            const outgoingLayer = stageLayerRefs.current[i];
             const outgoingVeil = stageVeilRefs.current[i];
 
-            const wipeStart = INITIAL_DWELL + i * (WIPE_DURATION + PLATEAU_DWELL);
+            const wipeStart =
+              INITIAL_DWELL + i * (WIPE_DURATION + PLATEAU_DWELL);
 
             if (incomingLayer) {
-              tl.to(
+              tl.fromTo(
                 incomingLayer,
                 {
-                  clipPath: "inset(0% 0% 0% 0%)",
+                  clipPath: () => {
+                    const m = getIrisMetrics();
+                    return `circle(0px at ${m.cx}px ${m.cy}px)`;
+                  },
+                },
+                {
+                  clipPath: () => {
+                    const m = getIrisMetrics();
+                    return `circle(${m.maxR}px at ${m.cx}px ${m.cy}px)`;
+                  },
                   duration: WIPE_DURATION,
                   ease: "power2.inOut",
                 },
                 wipeStart
               );
             }
-
             if (incomingParallax) {
               tl.to(
                 incomingParallax,
                 {
-                  yPercent: 0,
                   scale: 1,
                   duration: WIPE_DURATION,
                   ease: "power2.inOut",
@@ -381,24 +413,22 @@ export function SelectedWork() {
                 wipeStart
               );
             }
-
-            if (outgoingParallax) {
+            if (outgoingLayer) {
               tl.to(
-                outgoingParallax,
+                outgoingLayer,
                 {
-                  yPercent: 5,
+                  scale: 0.97,
                   duration: WIPE_DURATION,
                   ease: "power2.inOut",
                 },
                 wipeStart
               );
             }
-
             if (outgoingVeil) {
               tl.to(
                 outgoingVeil,
                 {
-                  opacity: 0.38,
+                  opacity: 0.42,
                   duration: WIPE_DURATION,
                   ease: "power2.inOut",
                 },
@@ -406,9 +436,11 @@ export function SelectedWork() {
               );
             }
 
-            // Resting dwell plateau after wipe completes.
+            // Resting dwell plateau after transition completes.
             tl.to({}, { duration: PLATEAU_DWELL }, wipeStart + WIPE_DURATION);
           }
+
+          ScrollTrigger.refresh();
 
           return () => {
             stRef.current = null;
@@ -418,7 +450,10 @@ export function SelectedWork() {
 
       return () => mm.revert();
     },
-    { scope: desktopPinRef, dependencies: [closeIrisImmediate, runSignatureInkWrite] }
+    {
+      scope: desktopPinRef,
+      dependencies: [closeIrisImmediate, runSignatureInkWrite],
+    }
   );
 
   useGSAP(
@@ -633,7 +668,11 @@ export function SelectedWork() {
     if (!st) return;
 
     const targetY = st.start + (st.end - st.start) * CHAPTER_PROGRESS[idx];
-    window.scrollTo({ top: targetY, behavior: "smooth" });
+    if (lenis) {
+      lenis.scrollTo(targetY, { duration: 1.1 });
+    } else {
+      window.scrollTo({ top: targetY, behavior: "smooth" });
+    }
   };
 
   const activeProject = PROJECTS[activeIndex] ?? PROJECTS[0];
@@ -663,6 +702,7 @@ export function SelectedWork() {
           className="hidden md:block h-screen w-full p-3 md:p-4 bg-[#07080A]"
         >
           <div
+            ref={stageFrameRef}
             onPointerEnter={handleStageFramePointerEnter}
             className="relative h-full w-full overflow-hidden rounded-[24px] bg-[#07080A]"
           >
@@ -672,14 +712,8 @@ export function SelectedWork() {
                 ref={(el) => {
                   stageLayerRefs.current[idx] = el;
                 }}
-                style={{
-                  zIndex: idx + 1,
-                  clipPath:
-                    idx === 0
-                      ? "inset(0% 0% 0% 0%)"
-                      : "inset(100% 0% 0% 0%)",
-                }}
-                className="absolute inset-0 overflow-hidden will-change-[clip-path]"
+                style={{ zIndex: idx + 1 }}
+                className="absolute inset-0 overflow-hidden will-change-[transform,clip-path,opacity]"
               >
                 {/* Separate parallax and hover wrappers prevent ScrollTrigger from overwriting hover scale. */}
                 <div
@@ -765,7 +799,10 @@ export function SelectedWork() {
             </div>
 
             {/* Stationary Carved Bay (locked above all 4 stages) */}
-            <div className="absolute -bottom-[1px] end-6 md:end-10 z-30 pt-3 px-3 pb-[1px] rounded-t-[24px] bg-[#07080A]">
+            <div
+              ref={bayShellRef}
+              className="absolute -bottom-[1px] end-6 md:end-10 z-30 pt-3 px-3 pb-[1px] rounded-t-[24px] bg-[#07080A]"
+            >
               {/* Physical left/right anchors match the SVG arc's fixed coordinate direction. */}
               <svg
                 viewBox="0 0 24 24"

@@ -376,12 +376,12 @@ function ProjectStage({ project, priority = false }: ProjectStageProps) {
         className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#07080A]/65 via-transparent to-[#07080A]/25"
       />
 
-      <div className="absolute bottom-0 end-6 md:end-10 z-10 bg-[#07080A] pt-3 px-3 pb-0 rounded-t-[24px]">
+      <div className="absolute -bottom-[1px] start-1/2 translate-x-1/2 md:start-auto md:translate-x-0 md:end-10 z-10 bg-[#07080A] pt-3 px-3 pb-[1px] rounded-t-[24px]">
         {/* Physical left/right anchors match the SVG arc's fixed coordinate direction. */}
         <svg
           viewBox="0 0 24 24"
           aria-hidden="true"
-          className="pointer-events-none absolute -bottom-[1px] right-[calc(100%-1px)] w-6 h-6 text-[#07080A]"
+          className="pointer-events-none absolute bottom-0 right-[calc(100%-1px)] w-6 h-6 text-[#07080A]"
         >
           <path
             d="M 0 24 L 24 24 L 24 0 A 24 24 0 0 1 0 24 Z"
@@ -391,7 +391,7 @@ function ProjectStage({ project, priority = false }: ProjectStageProps) {
         <svg
           viewBox="0 0 24 24"
           aria-hidden="true"
-          className="pointer-events-none absolute -bottom-[1px] left-[calc(100%-1px)] -scale-x-100 w-6 h-6 text-[#07080A]"
+          className="pointer-events-none absolute bottom-0 left-[calc(100%-1px)] -scale-x-100 w-6 h-6 text-[#07080A]"
         >
           <path
             d="M 0 24 L 24 24 L 24 0 A 24 24 0 0 1 0 24 Z"
@@ -405,7 +405,7 @@ function ProjectStage({ project, priority = false }: ProjectStageProps) {
           aria-label={project.title}
           onPointerEnter={handleCardPointerEnter}
           onPointerLeave={handleCardPointerLeave}
-          className="group relative block overflow-hidden rounded-xl w-[245px] sm:w-[285px] md:w-[320px] max-w-[calc(100vw-88px)] sm:max-w-none aspect-[16/10] bg-[#07080A] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#07080A]"
+          className="group relative block overflow-hidden rounded-xl w-[232px] sm:w-[285px] md:w-[320px] max-w-[calc(100vw-112px)] sm:max-w-none aspect-[16/10] bg-[#07080A] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#07080A]"
         >
           <span className="sr-only">{project.title}</span>
 

@@ -58,14 +58,25 @@ function MobileStageIris({
   const mobileImageRefs = useRef<(HTMLDivElement | null)[]>([]);
   const mobileVeilRefs = useRef<(HTMLDivElement | null)[]>([]);
   const mobileSigRef = useRef<HTMLSpanElement | null>(null);
+  const mobileProgressRef = useRef<HTMLSpanElement | null>(null);
 
   const mobileActiveIndexRef = useRef(0);
   const isMobileAnimatingRef = useRef(false);
+  const isMobileInViewRef = useRef(false);
+  const isTouchingMobileRef = useRef(false);
   const mobileTlRef = useRef<gsap.core.Timeline | null>(null);
+  const mobileAutoTweenRef = useRef<gsap.core.Tween | null>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const hasMountedSigRef = useRef(false);
 
   const [mobileActiveIndex, setMobileActiveIndex] = useState(0);
+
+  const resumeMobileAutoplayIfEligible = useCallback(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (isMobileInViewRef.current && !isTouchingMobileRef.current && !document.hidden) {
+      mobileAutoTweenRef.current?.resume();
+    }
+  }, []);
 
   useEffect(() => {
     mobileLayerRefs.current.forEach((layer, idx) => {
@@ -77,10 +88,50 @@ function MobileStageIris({
       });
     });
 
+    const frameEl = mobileFrameRef.current;
+    let observer: IntersectionObserver | null = null;
+
+    if (frameEl) {
+      observer = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[0];
+          if (!entry) return;
+          isMobileInViewRef.current = entry.isIntersecting;
+          if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            return;
+          }
+          if (entry.isIntersecting && !isTouchingMobileRef.current && !document.hidden) {
+            mobileAutoTweenRef.current?.resume();
+          } else {
+            mobileAutoTweenRef.current?.pause();
+          }
+        },
+        { threshold: 0.55 }
+      );
+      observer.observe(frameEl);
+    }
+
+    const handleVisibilityChange = () => {
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        return;
+      }
+      if (document.hidden) {
+        mobileAutoTweenRef.current?.pause();
+      } else {
+        resumeMobileAutoplayIfEligible();
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
     return () => {
+      observer?.disconnect();
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      mobileAutoTweenRef.current?.kill();
+      mobileAutoTweenRef.current = null;
       mobileTlRef.current?.kill();
     };
-  }, []);
+  }, [resumeMobileAutoplayIfEligible]);
 
   useGSAP(
     () => {
@@ -115,7 +166,7 @@ function MobileStageIris({
     { scope: mobileBayRef, dependencies: [mobileActiveIndex, prefersReducedMotion] }
   );
 
-  const goToMobileProject = useCallback((targetIndex: number) => {
+  const goToMobileProject = useCallback((targetIndex: number): boolean => {
     const currentIndex = mobileActiveIndexRef.current;
     if (
       isMobileAnimatingRef.current ||
@@ -123,7 +174,7 @@ function MobileStageIris({
       targetIndex < 0 ||
       targetIndex >= PROJECTS.length
     ) {
-      return;
+      return false;
     }
 
     const frameEl = mobileFrameRef.current;
@@ -135,7 +186,7 @@ function MobileStageIris({
     const outgoingVeil = mobileVeilRefs.current[currentIndex];
 
     if (!frameEl || !bayEl || !incomingLayer || !outgoingLayer) {
-      return;
+      return false;
     }
 
     isMobileAnimatingRef.current = true;
@@ -161,7 +212,7 @@ function MobileStageIris({
         .to(incomingLayer, { opacity: 1, duration: 0.2, ease: "power1.out" }, 0);
 
       mobileTlRef.current = reducedTl;
-      return;
+      return true;
     }
 
     const frameRect = frameEl.getBoundingClientRect();
@@ -226,37 +277,105 @@ function MobileStageIris({
     }
 
     mobileTlRef.current = irisTl;
+    return true;
   }, []);
 
+  useEffect(() => {
+    const progressEl = mobileProgressRef.current;
+    mobileAutoTweenRef.current?.kill();
+    mobileAutoTweenRef.current = null;
+
+    if (!progressEl) return;
+
+    if (
+      prefersReducedMotion ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      gsap.set(progressEl, { scaleX: 1 });
+      return;
+    }
+
+    const autoTween = gsap.fromTo(
+      progressEl,
+      { scaleX: 0 },
+      {
+        scaleX: 1,
+        duration: 5.5,
+        ease: "none",
+        onComplete: () => {
+          const next = (mobileActiveIndexRef.current + 1) % PROJECTS.length;
+          goToMobileProject(next);
+        },
+      }
+    );
+
+    if (
+      !isMobileInViewRef.current ||
+      isTouchingMobileRef.current ||
+      document.hidden
+    ) {
+      autoTween.pause();
+    }
+
+    mobileAutoTweenRef.current = autoTween;
+
+    return () => {
+      autoTween.kill();
+    };
+  }, [mobileActiveIndex, prefersReducedMotion, goToMobileProject]);
+
   const handleTouchStart = (event: TouchEvent<HTMLDivElement>) => {
+    isTouchingMobileRef.current = true;
+    mobileAutoTweenRef.current?.pause();
     const touch = event.touches[0];
     if (!touch) return;
     touchStartRef.current = { x: touch.clientX, y: touch.clientY };
   };
 
   const handleTouchEnd = (event: TouchEvent<HTMLDivElement>) => {
+    isTouchingMobileRef.current = false;
     const start = touchStartRef.current;
     touchStartRef.current = null;
-    if (!start) return;
+    if (!start) {
+      resumeMobileAutoplayIfEligible();
+      return;
+    }
 
     const touch = event.changedTouches[0];
-    if (!touch) return;
+    if (!touch) {
+      resumeMobileAutoplayIfEligible();
+      return;
+    }
 
     const dx = touch.clientX - start.x;
     const dy = touch.clientY - start.y;
 
     // Require clear horizontal intent so normal vertical page scrolling passes through untouched.
     if (Math.abs(dx) <= 40 || Math.abs(dx) <= Math.abs(dy) * 1.2) {
+      resumeMobileAutoplayIfEligible();
       return;
     }
 
+    let didTransition = false;
     if (dx < -40) {
-      goToMobileProject(
+      didTransition = goToMobileProject(
         Math.min(PROJECTS.length - 1, mobileActiveIndexRef.current + 1)
       );
     } else if (dx > 40) {
-      goToMobileProject(Math.max(0, mobileActiveIndexRef.current - 1));
+      didTransition = goToMobileProject(
+        Math.max(0, mobileActiveIndexRef.current - 1)
+      );
     }
+
+    if (!didTransition) {
+      resumeMobileAutoplayIfEligible();
+    }
+  };
+
+  const handleTouchCancel = () => {
+    touchStartRef.current = null;
+    isTouchingMobileRef.current = false;
+    resumeMobileAutoplayIfEligible();
   };
 
   const mobileActiveProject = PROJECTS[mobileActiveIndex] ?? PROJECTS[0];
@@ -272,6 +391,7 @@ function MobileStageIris({
         ref={mobileFrameRef}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
+        onTouchCancel={handleTouchCancel}
         className="relative h-[72svh] min-h-[460px] max-h-[640px] w-full overflow-hidden rounded-[24px] bg-[#07080A] touch-pan-y"
       >
         {PROJECTS.map((project, idx) => (
@@ -404,21 +524,24 @@ function MobileStageIris({
                 aria-current={isActive ? "step" : undefined}
                 className="group flex items-center justify-center rounded-full py-2 px-1 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white"
               >
-                <span
-                  aria-hidden="true"
-                  style={
-                    isActive
-                      ? {
-                          backgroundColor: project.accentColor,
-                          boxShadow: `0 0 10px ${project.accentColor}66`,
-                        }
-                      : undefined
-                  }
-                  className={cn(
-                    "block h-[3px] rounded-full transition-all duration-300 ease-out",
-                    isActive ? "w-9" : "w-3 bg-white/25 group-hover:bg-white/55"
-                  )}
-                />
+                {isActive ? (
+                  <span className="relative block h-[3px] w-9 overflow-hidden rounded-full bg-white/15">
+                    <span
+                      ref={mobileProgressRef}
+                      aria-hidden="true"
+                      style={{
+                        backgroundColor: project.accentColor,
+                        boxShadow: `0 0 10px ${project.accentColor}66`,
+                      }}
+                      className="block h-full w-full rounded-full origin-right will-change-transform"
+                    />
+                  </span>
+                ) : (
+                  <span
+                    aria-hidden="true"
+                    className="block h-[3px] w-3 rounded-full bg-white/25 transition-all duration-300 ease-out group-hover:bg-white/55"
+                  />
+                )}
               </button>
             );
           })}

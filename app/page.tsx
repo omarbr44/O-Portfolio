@@ -1,5 +1,6 @@
 import { Header } from "@/src/components/layout/Header";
 import { Hero } from "@/src/components/sections/Hero";
+import { SelectedWork } from "@/src/components/sections/SelectedWork";
 
 export default function HomePage() {
   return (
@@ -7,8 +8,7 @@ export default function HomePage() {
       <Header />
       <main>
         <Hero />
-        {/* Temporary placeholder section to verify scroll, header persistence, and offscreen video pausing. */}
-        <section id="work" className="min-h-[60vh] bg-[#07080A]" />
+        <SelectedWork />
       </main>
     </>
   );

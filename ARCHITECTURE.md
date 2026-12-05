@@ -18,6 +18,7 @@ Non-negotiable standards for this Arabic (`dir="rtl"`) Next.js App Router portfo
 - **Logical CSS utilities only:** Always use Tailwind logical utilities (`ps-`, `pe-`, `ms-`, `me-`, `start-`, `end-`, `text-start`, `border-s`). Never use physical `pl-`, `pr-`, `left-`, `right-` unless strictly required for centered overlays.
 - **No letter-spacing on Arabic text:** NEVER apply `letter-spacing` (`tracking-*` other than `tracking-normal` / `0`) to Arabic text—it breaks cursive glyph connections.
 - **No character-level text splitting:** NEVER use GSAP `SplitText` with `type: "chars"` on Arabic text (breaks cursive ligatures and contextual forms). Only split by `lines` or `words`.
+- **Scoped typography exception:** Decorative Latin brush font `Mr_Dafoe` (`mrDafoe.className`) is strictly scoped to project signature stamps inside `#work` cutout bays; all Arabic copy, headings, navigation, and UI remain 100% `Readex Pro`.
 
 ## 4. Performance & Rendering Rules
 - **Server Components by default:** Keep pages and layouts as React Server Components. Isolate `"use client"` strictly to small interactive leaf components.

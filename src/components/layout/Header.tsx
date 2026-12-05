@@ -28,7 +28,7 @@ export function Header() {
 
   return (
     <>
-      <header className="fixed inset-x-0 top-0 z-40 pt-[max(1.25rem,env(safe-area-inset-top))] pb-4 md:py-6">
+      <header className="fixed inset-x-0 top-0 z-40 mix-blend-difference pt-[max(1.25rem,env(safe-area-inset-top))] pb-4 md:py-6">
         <Container>
           <div className="grid grid-cols-3 items-center">
             <div
@@ -75,7 +75,7 @@ export function Header() {
             >
               <span
                 ref={headerWordmarkRef}
-                className="inline-block font-light text-lg md:text-xl leading-none text-white/95 tracking-normal [text-shadow:0_2px_18px_rgba(0,0,0,0.95)] transition-opacity duration-300 hover:opacity-75"
+                className="inline-block font-light text-lg md:text-xl leading-none text-white tracking-normal transition-opacity duration-300 hover:opacity-75"
               >
                 {SITE_CONTENT.brand}
               </span>

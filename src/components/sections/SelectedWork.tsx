@@ -264,7 +264,7 @@ function MobileStageIris({
   return (
     <div
       className={cn(
-        "w-full bg-[#07080A] px-3 py-4",
+        "w-full bg-[#07080A] pt-14 pb-5 px-3",
         prefersReducedMotion ? "block" : "md:hidden"
       )}
     >
@@ -272,7 +272,7 @@ function MobileStageIris({
         ref={mobileFrameRef}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
-        className="relative h-[76svh] min-h-[500px] max-h-[680px] w-full overflow-hidden rounded-[24px] bg-[#07080A] touch-pan-y"
+        className="relative h-[72svh] min-h-[460px] max-h-[640px] w-full overflow-hidden rounded-[24px] bg-[#07080A] touch-pan-y"
       >
         {PROJECTS.map((project, idx) => (
           <div
@@ -387,11 +387,11 @@ function MobileStageIris({
         </div>
       </div>
 
-      {/* Compact Horizontal Chapter Pill Bar */}
-      <div className="mt-3.5 flex justify-center">
+      {/* Compact Horizontal Morphing Chapter Bars */}
+      <div className="mt-4 flex justify-center">
         <nav
           aria-label={WORK_UI.chapterAriaLabel}
-          className="inline-flex items-center gap-1.5 rounded-full bg-[#0D0F14] border border-white/10 p-1.5"
+          className="inline-flex items-center gap-1.5 rounded-full bg-[#0D0F14]/90 border border-white/10 px-3 py-1.5"
         >
           {PROJECTS.map((project, idx) => {
             const isActive = mobileActiveIndex === idx;
@@ -402,23 +402,23 @@ function MobileStageIris({
                 onClick={() => goToMobileProject(idx)}
                 aria-label={`${WORK_UI.jumpToProjectPrefix} ${project.title}`}
                 aria-current={isActive ? "step" : undefined}
-                className={cn(
-                  "rounded-full text-xs transition-all duration-300 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white",
-                  isActive
-                    ? "bg-white/10 text-white px-4 py-1.5 font-medium flex items-center gap-2"
-                    : "text-white/45 hover:text-white/80 px-3 py-1.5 font-normal"
-                )}
+                className="group flex items-center justify-center rounded-full py-2 px-1 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white"
               >
-                {isActive && (
-                  <span
-                    aria-hidden="true"
-                    className="h-1.5 w-1.5 rounded-full"
-                    style={{ backgroundColor: project.accentColor }}
-                  />
-                )}
-                <span className="tabular-nums tracking-normal">
-                  {project.index}
-                </span>
+                <span
+                  aria-hidden="true"
+                  style={
+                    isActive
+                      ? {
+                          backgroundColor: project.accentColor,
+                          boxShadow: `0 0 10px ${project.accentColor}66`,
+                        }
+                      : undefined
+                  }
+                  className={cn(
+                    "block h-[3px] rounded-full transition-all duration-300 ease-out",
+                    isActive ? "w-9" : "w-3 bg-white/25 group-hover:bg-white/55"
+                  )}
+                />
               </button>
             );
           })}

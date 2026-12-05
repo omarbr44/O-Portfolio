@@ -16,7 +16,12 @@ export interface ProjectItem {
 
 export const WORK_SECTION = {
   heading: "الأعمال المختارة",
-  range: "٠١ — ٠٢",
+  range: "٠١ — ٠٤",
+} as const;
+
+export const WORK_UI = {
+  chapterAriaLabel: "فصول الأعمال المختارة",
+  jumpToProjectPrefix: "الانتقال إلى مشروع",
 } as const;
 
 export const PROJECTS: readonly ProjectItem[] = [
@@ -38,6 +43,32 @@ export const PROJECTS: readonly ProjectItem[] = [
     signature: "Live Bid",
     accentColor: "#FF5A36",
     href: "#work",
+    stageImage: "/videos/hero-poster.webp",
+    previewVideo: {
+      mp4: "/videos/hero-mobile.mp4",
+      webm: "/videos/hero-mobile.webm",
+    },
+  },
+  {
+    index: "٠٣",
+    title: "نظام نقاط البيع",
+    signature: "Retail OS",
+    accentColor: "#2DD4BF",
+    href: "#work",
+    // TODO: Replace with custom stage image & UI clip
+    stageImage: "/projects/project1.jpeg",
+    previewVideo: {
+      mp4: "/videos/hero-mobile.mp4",
+      webm: "/videos/hero-mobile.webm",
+    },
+  },
+  {
+    index: "٠٤",
+    title: "إدارة الأصول",
+    signature: "Asset Flow",
+    accentColor: "#A78BFA",
+    href: "#work",
+    // TODO: Replace with custom stage image & UI clip
     stageImage: "/videos/hero-poster.webp",
     previewVideo: {
       mp4: "/videos/hero-mobile.mp4",

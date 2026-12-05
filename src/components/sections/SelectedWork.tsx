@@ -2,54 +2,174 @@
 
 /**
  * @module src/components/sections/SelectedWork
- * @purpose Renders Selected Work cinema stages with ambient ink-aura bays, minimal glass-glint porthole, and hover-only iris video.
+ * @purpose Renders Selected Work as a 4-project desktop pinned cross-cut stage with a stationary carved bay and mobile/reduced-motion vertical stack.
  * @deps react, next/image, next/link, @gsap/react, @/src/components/primitives/Container, @/src/content/projects, @/src/lib/cn, @/src/lib/fonts, @/src/lib/gsap
- * @invariants Never mount aperture video on touch devices or reduced motion; never show stageImage inside the lens; never play video off-hover.
+ * @invariants Never mount aperture video on touch/reduced-motion; guard activeIndex updates to prevent 60fps re-renders; animate compositor properties only.
  */
 import { type PointerEvent, useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useGSAP } from "@gsap/react";
 import { Container } from "@/src/components/primitives/Container";
-import { type ProjectItem, PROJECTS, WORK_SECTION } from "@/src/content/projects";
+import { PROJECTS, WORK_SECTION, WORK_UI } from "@/src/content/projects";
 import { cn } from "@/src/lib/cn";
 import { mrDafoe } from "@/src/lib/fonts";
-import { gsap } from "@/src/lib/gsap";
+import { gsap, type ScrollTrigger } from "@/src/lib/gsap";
 
 const RESTING_APERTURE_CLIP = "circle(14px at 28px 28px)";
 const MICRO_GRAIN_BACKGROUND =
   "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E\")";
 
-interface ProjectStageProps {
-  readonly project: ProjectItem;
-  readonly priority?: boolean;
+const INITIAL_DWELL = 0.22;
+const WIPE_DURATION = 0.78;
+const PLATEAU_DWELL = 0.3;
+const TOTAL_DURATION =
+  INITIAL_DWELL + (PROJECTS.length - 1) * (WIPE_DURATION + PLATEAU_DWELL);
+
+// Exact normalized progress centers for each project's resting dwell plateau.
+const CHAPTER_PROGRESS = PROJECTS.map((_, idx) => {
+  if (idx === 0) return (INITIAL_DWELL * 0.5) / TOTAL_DURATION;
+  const plateauEnd = INITIAL_DWELL + idx * (WIPE_DURATION + PLATEAU_DWELL);
+  return (plateauEnd - PLATEAU_DWELL * 0.5) / TOTAL_DURATION;
+});
+
+// Normalized wipe midpoints where each incoming stage crosses ~50% viewport height.
+const WIPE_MIDPOINTS = PROJECTS.slice(0, -1).map((_, idx) => {
+  const wipeStart = INITIAL_DWELL + idx * (WIPE_DURATION + PLATEAU_DWELL);
+  return (wipeStart + WIPE_DURATION * 0.5) / TOTAL_DURATION;
+});
+
+function MobileStageStack() {
+  return (
+    <div className="px-4 max-w-[1600px] mx-auto space-y-8">
+      {PROJECTS.map((project, idx) => (
+        <article
+          key={project.index}
+          className="relative min-h-[72svh] w-full overflow-hidden rounded-2xl bg-[#0E1015]"
+        >
+          <Image
+            src={project.stageImage}
+            alt=""
+            fill
+            sizes="100vw"
+            priority={idx === 0}
+            className="object-cover"
+          />
+
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#07080A]/65 via-transparent to-[#07080A]/25"
+          />
+
+          <div className="absolute -bottom-[1px] start-1/2 translate-x-1/2 md:start-auto md:translate-x-0 md:end-10 z-10 bg-[#07080A] pt-3 px-3 pb-[1px] rounded-t-[24px]">
+            {/* Physical left/right anchors match the SVG arc's fixed coordinate direction. */}
+            <svg
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              className="pointer-events-none absolute bottom-0 right-[calc(100%-1px)] w-6 h-6 text-[#07080A]"
+            >
+              <path
+                d="M 0 24 L 24 24 L 24 0 A 24 24 0 0 1 0 24 Z"
+                fill="currentColor"
+              />
+            </svg>
+            <svg
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              className="pointer-events-none absolute bottom-0 left-[calc(100%-1px)] -scale-x-100 w-6 h-6 text-[#07080A]"
+            >
+              <path
+                d="M 0 24 L 24 24 L 24 0 A 24 24 0 0 1 0 24 Z"
+                fill="currentColor"
+              />
+            </svg>
+
+            <Link
+              href={project.href}
+              aria-label={project.title}
+              className="relative block overflow-hidden rounded-xl w-[232px] sm:w-[285px] md:w-[320px] max-w-[calc(100vw-112px)] sm:max-w-none aspect-[16/10] bg-[#07080A] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#07080A]"
+            >
+              <span className="sr-only">{project.title}</span>
+
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 z-[5]"
+              >
+                <div
+                  className="absolute inset-0"
+                  style={{
+                    background: `radial-gradient(circle at 50% 54%, ${project.accentColor}1A 0%, ${project.accentColor}08 38%, transparent 70%)`,
+                  }}
+                />
+                <div
+                  className="absolute inset-0 opacity-[0.035] bg-repeat"
+                  style={{ backgroundImage: MICRO_GRAIN_BACKGROUND }}
+                />
+              </div>
+
+              <div className="relative z-10 flex h-full w-full items-center justify-center">
+                <span
+                  dir="ltr"
+                  style={{ color: project.accentColor }}
+                  className={cn(
+                    mrDafoe.className,
+                    "inline-block -rotate-6 text-[54px] sm:text-[62px] md:text-[68px] leading-[0.95] tracking-normal select-none px-3 py-2"
+                  )}
+                >
+                  {project.signature}
+                </span>
+              </div>
+            </Link>
+          </div>
+        </article>
+      ))}
+    </div>
+  );
 }
 
-function ProjectStage({ project, priority = false }: ProjectStageProps) {
-  const stageRef = useRef<HTMLElement | null>(null);
-  const bgParallaxRef = useRef<HTMLDivElement | null>(null);
-  const stageZoomRef = useRef<HTMLDivElement | null>(null);
+export function SelectedWork() {
+  const desktopPinRef = useRef<HTMLDivElement | null>(null);
+  const stRef = useRef<ScrollTrigger | null>(null);
+
+  const stageLayerRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const stageParallaxRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const stageHoverRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const stageVeilRefs = useRef<(HTMLDivElement | null)[]>([]);
+
   const cardRef = useRef<HTMLAnchorElement | null>(null);
   const ambientLayerRef = useRef<HTMLDivElement | null>(null);
   const apertureLayerRef = useRef<HTMLDivElement | null>(null);
-  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const videoRefs = useRef<(HTMLVideoElement | null)[]>([]);
   const glintWrapRef = useRef<HTMLSpanElement | null>(null);
   const glintBarRef = useRef<HTMLSpanElement | null>(null);
   const apertureRingRef = useRef<HTMLSpanElement | null>(null);
   const signatureWrapRef = useRef<HTMLDivElement | null>(null);
   const signatureRevealRef = useRef<HTMLSpanElement | null>(null);
 
-  const [canHover, setCanHover] = useState(false);
+  const activeIndexRef = useRef(0);
+  const isCardHoveredRef = useRef(false);
+  const hasWarmedVideosRef = useRef(false);
+  const hasEnteredWorkRef = useRef(false);
 
-  const killActiveTweens = useCallback(() => {
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [canHover, setCanHover] = useState(false);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
+
+  const pauseAllVideos = useCallback(() => {
+    videoRefs.current.forEach((video) => {
+      video?.pause();
+    });
+  }, []);
+
+  const killHoverTweens = useCallback(() => {
     const targets = [
       apertureLayerRef.current,
-      videoRef.current,
       glintWrapRef.current,
       apertureRingRef.current,
       signatureWrapRef.current,
       ambientLayerRef.current,
-      stageZoomRef.current,
+      ...videoRefs.current,
+      ...stageHoverRefs.current,
     ].filter(Boolean);
 
     if (targets.length > 0) {
@@ -57,123 +177,259 @@ function ProjectStage({ project, priority = false }: ProjectStageProps) {
     }
   }, []);
 
+  const closeIrisImmediate = useCallback(() => {
+    isCardHoveredRef.current = false;
+    killHoverTweens();
+    pauseAllVideos();
+
+    if (apertureLayerRef.current) {
+      gsap.set(apertureLayerRef.current, { clipPath: RESTING_APERTURE_CLIP });
+    }
+    videoRefs.current.forEach((video) => {
+      if (video) gsap.set(video, { scale: 1.12 });
+    });
+    const ringTargets = [apertureRingRef.current, glintWrapRef.current].filter(
+      Boolean
+    );
+    if (ringTargets.length > 0) {
+      gsap.set(ringTargets, { scale: 1, opacity: 1 });
+    }
+    if (signatureWrapRef.current) {
+      gsap.set(signatureWrapRef.current, { opacity: 1, scale: 1 });
+    }
+    if (ambientLayerRef.current) {
+      gsap.set(ambientLayerRef.current, { opacity: 1 });
+    }
+    stageHoverRefs.current.forEach((hoverEl) => {
+      if (hoverEl) gsap.set(hoverEl, { scale: 1 });
+    });
+  }, [killHoverTweens, pauseAllVideos]);
+
+  const runSignatureInkWrite = useCallback(() => {
+    const sigReveal = signatureRevealRef.current;
+    if (!sigReveal) return;
+
+    gsap.killTweensOf(sigReveal);
+    gsap.fromTo(
+      sigReveal,
+      {
+        clipPath: "inset(-25% 100% -25% -15%)",
+        opacity: 0.9,
+      },
+      {
+        clipPath: "inset(-25% -15% -25% -15%)",
+        opacity: 1,
+        duration: 0.7,
+        ease: "power2.out",
+      }
+    );
+  }, []);
+
   useEffect(() => {
     const hoverQuery = window.matchMedia("(hover: hover) and (pointer: fine)");
     const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-    const syncHoverCapability = () => {
-      setCanHover(
-        hoverQuery.matches &&
-          !reducedMotionQuery.matches &&
-          Boolean(project.previewVideo)
-      );
+    const syncCapabilities = () => {
+      const reduced = reducedMotionQuery.matches;
+      setPrefersReducedMotion(reduced);
+      setCanHover(hoverQuery.matches && !reduced);
     };
 
     // Defer initial capability sync so mount does not trigger synchronous setState warnings.
-    const frameId = window.requestAnimationFrame(syncHoverCapability);
-    hoverQuery.addEventListener("change", syncHoverCapability);
-    reducedMotionQuery.addEventListener("change", syncHoverCapability);
+    const frameId = window.requestAnimationFrame(syncCapabilities);
+    hoverQuery.addEventListener("change", syncCapabilities);
+    reducedMotionQuery.addEventListener("change", syncCapabilities);
 
     return () => {
       window.cancelAnimationFrame(frameId);
-      hoverQuery.removeEventListener("change", syncHoverCapability);
-      reducedMotionQuery.removeEventListener("change", syncHoverCapability);
+      hoverQuery.removeEventListener("change", syncCapabilities);
+      reducedMotionQuery.removeEventListener("change", syncCapabilities);
     };
-  }, [project.previewVideo]);
+  }, []);
 
   useEffect(() => {
-    const stage = stageRef.current;
-    const video = videoRef.current;
-    if (!stage || !video || !canHover) return;
+    if (!canHover) return;
 
-    gsap.set(video, { scale: 1.12 });
-
-    // Upgrade preload as the stage approaches view so frame 0 of the video is ready in the lens.
-    const warmupObserver = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry) return;
-        if (entry.isIntersecting) {
-          if (video.preload !== "auto") {
-            video.preload = "auto";
-          }
-        } else {
-          video.pause();
-        }
-      },
-      { rootMargin: "300px 0px" }
-    );
+    videoRefs.current.forEach((video) => {
+      if (video) gsap.set(video, { scale: 1.12 });
+    });
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === "hidden") {
-        video.pause();
+        pauseAllVideos();
       }
     };
 
-    warmupObserver.observe(stage);
     document.addEventListener("visibilitychange", handleVisibilityChange);
-
     return () => {
-      warmupObserver.disconnect();
       document.removeEventListener("visibilitychange", handleVisibilityChange);
-      killActiveTweens();
-      video.pause();
+      killHoverTweens();
+      pauseAllVideos();
     };
-  }, [canHover, killActiveTweens]);
+  }, [canHover, killHoverTweens, pauseAllVideos]);
 
   useGSAP(
     () => {
-      const stage = stageRef.current;
-      const bg = bgParallaxRef.current;
-      const sigReveal = signatureRevealRef.current;
-      if (!stage || !bg) return;
+      const pinEl = desktopPinRef.current;
+      if (!pinEl) return;
 
       const mm = gsap.matchMedia();
 
-      mm.add("(prefers-reduced-motion: reduce)", () => {
-        if (sigReveal) {
-          gsap.set(sigReveal, { clipPath: "none", opacity: 1 });
-        }
-      });
-
-      mm.add("(prefers-reduced-motion: no-preference)", () => {
-        gsap.fromTo(
-          bg,
-          { yPercent: -3 },
-          {
-            yPercent: 3,
-            ease: "none",
-            scrollTrigger: {
-              trigger: stage,
-              start: "top bottom",
-              end: "bottom top",
-              scrub: true,
-            },
+      mm.add(
+        "(min-width: 768px) and (prefers-reduced-motion: no-preference)",
+        () => {
+          const sigReveal = signatureRevealRef.current;
+          if (sigReveal && !hasEnteredWorkRef.current) {
+            gsap.set(sigReveal, {
+              clipPath: "inset(-25% 100% -25% -15%)",
+              opacity: 0.9,
+            });
           }
-        );
 
-        if (sigReveal) {
-          gsap.set(sigReveal, {
-            clipPath: "inset(-25% 100% -25% -15%)",
-            opacity: 0.9,
+          PROJECTS.forEach((_, idx) => {
+            const layer = stageLayerRefs.current[idx];
+            const parallax = stageParallaxRefs.current[idx];
+            const veil = stageVeilRefs.current[idx];
+
+            if (layer) {
+              gsap.set(layer, {
+                clipPath:
+                  idx === 0
+                    ? "inset(0% 0% 0% 0%)"
+                    : "inset(100% 0% 0% 0%)",
+              });
+            }
+            if (parallax) {
+              gsap.set(parallax, {
+                yPercent: idx === 0 ? 0 : -6,
+                scale: idx === 0 ? 1 : 1.07,
+              });
+            }
+            if (veil) {
+              gsap.set(veil, { opacity: 0 });
+            }
           });
 
-          gsap.to(sigReveal, {
-            clipPath: "inset(-25% -15% -25% -15%)",
-            opacity: 1,
-            duration: 1.35,
-            ease: "power1.inOut",
+          const tl = gsap.timeline({
             scrollTrigger: {
-              trigger: signatureWrapRef.current ?? stage,
-              start: "top 75%",
-              once: true,
+              trigger: pinEl,
+              start: "top top",
+              end: () => `+=${(PROJECTS.length - 1) * 115}%`,
+              pin: true,
+              scrub: 0.65,
+              anticipatePin: 1,
+              onEnter: () => {
+                if (!hasEnteredWorkRef.current) {
+                  hasEnteredWorkRef.current = true;
+                  runSignatureInkWrite();
+                }
+              },
+              onUpdate: (self) => {
+                const progress = self.progress;
+                let nextIndex = 0;
+                for (let i = 0; i < WIPE_MIDPOINTS.length; i += 1) {
+                  if (progress >= WIPE_MIDPOINTS[i]) {
+                    nextIndex = i + 1;
+                  }
+                }
+
+                if (nextIndex !== activeIndexRef.current) {
+                  activeIndexRef.current = nextIndex;
+                  if (isCardHoveredRef.current) {
+                    closeIrisImmediate();
+                  }
+                  setActiveIndex(nextIndex);
+                }
+              },
             },
           });
+
+          stRef.current = tl.scrollTrigger ?? null;
+
+          // Project 0 initial resting dwell before first cross-cut wipe.
+          tl.to({}, { duration: INITIAL_DWELL });
+
+          for (let i = 0; i < PROJECTS.length - 1; i += 1) {
+            const incomingLayer = stageLayerRefs.current[i + 1];
+            const incomingParallax = stageParallaxRefs.current[i + 1];
+            const outgoingParallax = stageParallaxRefs.current[i];
+            const outgoingVeil = stageVeilRefs.current[i];
+
+            const wipeStart = INITIAL_DWELL + i * (WIPE_DURATION + PLATEAU_DWELL);
+
+            if (incomingLayer) {
+              tl.to(
+                incomingLayer,
+                {
+                  clipPath: "inset(0% 0% 0% 0%)",
+                  duration: WIPE_DURATION,
+                  ease: "power2.inOut",
+                },
+                wipeStart
+              );
+            }
+
+            if (incomingParallax) {
+              tl.to(
+                incomingParallax,
+                {
+                  yPercent: 0,
+                  scale: 1,
+                  duration: WIPE_DURATION,
+                  ease: "power2.inOut",
+                },
+                wipeStart
+              );
+            }
+
+            if (outgoingParallax) {
+              tl.to(
+                outgoingParallax,
+                {
+                  yPercent: 5,
+                  duration: WIPE_DURATION,
+                  ease: "power2.inOut",
+                },
+                wipeStart
+              );
+            }
+
+            if (outgoingVeil) {
+              tl.to(
+                outgoingVeil,
+                {
+                  opacity: 0.38,
+                  duration: WIPE_DURATION,
+                  ease: "power2.inOut",
+                },
+                wipeStart
+              );
+            }
+
+            // Resting dwell plateau after wipe completes.
+            tl.to({}, { duration: PLATEAU_DWELL }, wipeStart + WIPE_DURATION);
+          }
+
+          return () => {
+            stRef.current = null;
+          };
         }
-      });
+      );
 
       return () => mm.revert();
     },
-    { scope: stageRef }
+    { scope: desktopPinRef, dependencies: [closeIrisImmediate, runSignatureInkWrite] }
+  );
+
+  useGSAP(
+    () => {
+      if (prefersReducedMotion || !hasEnteredWorkRef.current) return;
+      runSignatureInkWrite();
+    },
+    {
+      scope: desktopPinRef,
+      dependencies: [activeIndex, prefersReducedMotion, runSignatureInkWrite],
+    }
   );
 
   useGSAP(
@@ -212,8 +468,21 @@ function ProjectStage({ project, priority = false }: ProjectStageProps) {
 
       return () => mm.revert();
     },
-    { scope: stageRef, dependencies: [canHover] }
+    { scope: desktopPinRef, dependencies: [canHover] }
   );
+
+  const handleStageFramePointerEnter = (event: PointerEvent<HTMLDivElement>) => {
+    if (!canHover || event.pointerType === "touch" || hasWarmedVideosRef.current) {
+      return;
+    }
+
+    hasWarmedVideosRef.current = true;
+    videoRefs.current.forEach((video) => {
+      if (video && video.preload !== "auto") {
+        video.preload = "auto";
+      }
+    });
+  };
 
   const handleCardPointerEnter = (event: PointerEvent<HTMLAnchorElement>) => {
     if (!canHover || event.pointerType === "touch") return;
@@ -222,15 +491,19 @@ function ProjectStage({ project, priority = false }: ProjectStageProps) {
     const card = cardRef.current;
     if (!card) return;
 
-    killActiveTweens();
+    isCardHoveredRef.current = true;
+    killHoverTweens();
 
     const rect = card.getBoundingClientRect();
     const openRadius = Math.ceil(Math.hypot(rect.width, rect.height)) + 24;
+    const currentIdx = activeIndexRef.current;
+    const activeVideo = videoRefs.current[currentIdx];
+    const activeStageHover = stageHoverRefs.current[currentIdx];
 
-    if (videoRef.current) {
-      videoRef.current.preload = "auto";
-      videoRef.current.play().catch(() => {});
-      gsap.to(videoRef.current, {
+    if (activeVideo) {
+      activeVideo.preload = "auto";
+      activeVideo.play().catch(() => {});
+      gsap.to(activeVideo, {
         scale: 1,
         duration: 0.65,
         ease: "power3.out",
@@ -274,8 +547,8 @@ function ProjectStage({ project, priority = false }: ProjectStageProps) {
       });
     }
 
-    if (stageZoomRef.current) {
-      gsap.to(stageZoomRef.current, {
+    if (activeStageHover) {
+      gsap.to(activeStageHover, {
         scale: 1.03,
         duration: 0.7,
         ease: "power3.out",
@@ -286,7 +559,8 @@ function ProjectStage({ project, priority = false }: ProjectStageProps) {
   const handleCardPointerLeave = (event: PointerEvent<HTMLAnchorElement>) => {
     if (!canHover || event.pointerType === "touch") return;
 
-    killActiveTweens();
+    isCardHoveredRef.current = false;
+    killHoverTweens();
 
     if (apertureLayerRef.current) {
       gsap.to(apertureLayerRef.current, {
@@ -296,15 +570,19 @@ function ProjectStage({ project, priority = false }: ProjectStageProps) {
       });
     }
 
-    if (videoRef.current) {
-      gsap.to(videoRef.current, {
+    const currentIdx = activeIndexRef.current;
+    const activeVideo = videoRefs.current[currentIdx];
+    if (activeVideo) {
+      gsap.to(activeVideo, {
         scale: 1.12,
         duration: 0.5,
         ease: "power3.inOut",
         onComplete: () => {
-          videoRef.current?.pause();
+          pauseAllVideos();
         },
       });
+    } else {
+      pauseAllVideos();
     }
 
     const ringTargets = [apertureRingRef.current, glintWrapRef.current].filter(
@@ -339,161 +617,27 @@ function ProjectStage({ project, priority = false }: ProjectStageProps) {
       });
     }
 
-    if (stageZoomRef.current) {
-      gsap.to(stageZoomRef.current, {
-        scale: 1,
-        duration: 0.6,
-        ease: "power3.out",
-      });
-    }
+    stageHoverRefs.current.forEach((hoverEl) => {
+      if (hoverEl) {
+        gsap.to(hoverEl, {
+          scale: 1,
+          duration: 0.6,
+          ease: "power3.out",
+        });
+      }
+    });
   };
 
-  return (
-    <article
-      ref={stageRef}
-      data-work-stage
-      className="relative h-[78dvh] min-h-[540px] md:h-[86dvh] w-full overflow-hidden rounded-2xl bg-[#0E1015]"
-    >
-      {/* Separate parallax and hover wrappers prevent ScrollTrigger from overwriting hover scale. */}
-      <div
-        ref={bgParallaxRef}
-        className="absolute -inset-[0.5%] will-change-transform"
-      >
-        <div ref={stageZoomRef} className="relative h-full w-full will-change-transform">
-          <Image
-            src={project.stageImage}
-            alt=""
-            fill
-            sizes="(max-width: 1600px) 100vw, 1600px"
-            priority={priority}
-            className="object-cover scale-[1.05]"
-          />
-        </div>
-      </div>
+  const handleChapterClick = (idx: number) => {
+    const st = stRef.current;
+    if (!st) return;
 
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#07080A]/65 via-transparent to-[#07080A]/25"
-      />
+    const targetY = st.start + (st.end - st.start) * CHAPTER_PROGRESS[idx];
+    window.scrollTo({ top: targetY, behavior: "smooth" });
+  };
 
-      <div className="absolute -bottom-[1px] start-1/2 translate-x-1/2 md:start-auto md:translate-x-0 md:end-10 z-10 bg-[#07080A] pt-3 px-3 pb-[1px] rounded-t-[24px]">
-        {/* Physical left/right anchors match the SVG arc's fixed coordinate direction. */}
-        <svg
-          viewBox="0 0 24 24"
-          aria-hidden="true"
-          className="pointer-events-none absolute bottom-0 right-[calc(100%-1px)] w-6 h-6 text-[#07080A]"
-        >
-          <path
-            d="M 0 24 L 24 24 L 24 0 A 24 24 0 0 1 0 24 Z"
-            fill="currentColor"
-          />
-        </svg>
-        <svg
-          viewBox="0 0 24 24"
-          aria-hidden="true"
-          className="pointer-events-none absolute bottom-0 left-[calc(100%-1px)] -scale-x-100 w-6 h-6 text-[#07080A]"
-        >
-          <path
-            d="M 0 24 L 24 24 L 24 0 A 24 24 0 0 1 0 24 Z"
-            fill="currentColor"
-          />
-        </svg>
+  const activeProject = PROJECTS[activeIndex] ?? PROJECTS[0];
 
-        <Link
-          ref={cardRef}
-          href={project.href}
-          aria-label={project.title}
-          onPointerEnter={handleCardPointerEnter}
-          onPointerLeave={handleCardPointerLeave}
-          className="group relative block overflow-hidden rounded-xl w-[232px] sm:w-[285px] md:w-[320px] max-w-[calc(100vw-112px)] sm:max-w-none aspect-[16/10] bg-[#07080A] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#07080A]"
-        >
-          <span className="sr-only">{project.title}</span>
-
-          <div
-            ref={ambientLayerRef}
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 z-[5] will-change-[opacity]"
-          >
-            <div
-              className="absolute inset-0"
-              style={{
-                background: `radial-gradient(circle at 50% 54%, ${project.accentColor}1A 0%, ${project.accentColor}08 38%, transparent 70%)`,
-              }}
-            />
-            <div
-              className="absolute inset-0 opacity-[0.035] bg-repeat"
-              style={{ backgroundImage: MICRO_GRAIN_BACKGROUND }}
-            />
-          </div>
-
-          <div
-            ref={signatureWrapRef}
-            className="relative z-10 flex h-full w-full items-center justify-center will-change-[transform,opacity]"
-          >
-            <span
-              ref={signatureRevealRef}
-              dir="ltr"
-              style={{ color: project.accentColor }}
-              className={cn(
-                mrDafoe.className,
-                "inline-block -rotate-6 text-[54px] sm:text-[62px] md:text-[68px] leading-[0.95] tracking-normal select-none px-3 py-2 will-change-[clip-path,opacity]"
-              )}
-            >
-              {project.signature}
-            </span>
-          </div>
-
-          {canHover && project.previewVideo && (
-            <>
-              <div
-                ref={apertureLayerRef}
-                style={{ clipPath: RESTING_APERTURE_CLIP }}
-                className="pointer-events-none absolute inset-0 z-20 overflow-hidden rounded-xl will-change-[clip-path]"
-              >
-                <video
-                  ref={videoRef}
-                  muted
-                  loop
-                  playsInline
-                  preload="metadata"
-                  poster={project.previewPoster}
-                  aria-hidden="true"
-                  className="h-full w-full object-cover will-change-transform"
-                >
-                  {project.previewVideo.webm && (
-                    <source src={project.previewVideo.webm} type="video/webm" />
-                  )}
-                  <source src={project.previewVideo.mp4} type="video/mp4" />
-                </video>
-              </div>
-
-              {/* Physical top/left offsets align the 28px glint & ring to clip-path center (28px, 28px). */}
-              <span
-                ref={glintWrapRef}
-                aria-hidden="true"
-                className="pointer-events-none absolute top-3.5 left-3.5 z-[25] h-7 w-7 overflow-hidden rounded-full will-change-[transform,opacity]"
-              >
-                <span
-                  ref={glintBarRef}
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -top-3 left-1/2 h-14 w-2.5 -translate-x-1/2 bg-gradient-to-r from-transparent via-white/50 to-transparent opacity-0 will-change-transform"
-                />
-              </span>
-
-              <span
-                ref={apertureRingRef}
-                aria-hidden="true"
-                className="pointer-events-none absolute top-3.5 left-3.5 z-30 h-7 w-7 rounded-full border border-white/35 transition-none will-change-[transform,opacity]"
-              />
-            </>
-          )}
-        </Link>
-      </div>
-    </article>
-  );
-}
-
-export function SelectedWork() {
   return (
     <section
       id="work"
@@ -509,15 +653,263 @@ export function SelectedWork() {
         </span>
       </Container>
 
-      <div className="px-4 md:px-6 max-w-[1600px] mx-auto space-y-8 md:space-y-12">
-        {PROJECTS.map((project, idx) => (
-          <ProjectStage
-            key={project.index}
-            project={project}
-            priority={idx === 0}
-          />
-        ))}
+      <div className={prefersReducedMotion ? "block" : "md:hidden"}>
+        <MobileStageStack />
       </div>
+
+      {!prefersReducedMotion && (
+        <div
+          ref={desktopPinRef}
+          className="hidden md:block h-screen w-full p-3 md:p-4 bg-[#07080A]"
+        >
+          <div
+            onPointerEnter={handleStageFramePointerEnter}
+            className="relative h-full w-full overflow-hidden rounded-[24px] bg-[#07080A]"
+          >
+            {PROJECTS.map((project, idx) => (
+              <div
+                key={project.index}
+                ref={(el) => {
+                  stageLayerRefs.current[idx] = el;
+                }}
+                style={{
+                  zIndex: idx + 1,
+                  clipPath:
+                    idx === 0
+                      ? "inset(0% 0% 0% 0%)"
+                      : "inset(100% 0% 0% 0%)",
+                }}
+                className="absolute inset-0 overflow-hidden will-change-[clip-path]"
+              >
+                {/* Separate parallax and hover wrappers prevent ScrollTrigger from overwriting hover scale. */}
+                <div
+                  ref={(el) => {
+                    stageParallaxRefs.current[idx] = el;
+                  }}
+                  className="absolute inset-0 will-change-transform"
+                >
+                  <div
+                    ref={(el) => {
+                      stageHoverRefs.current[idx] = el;
+                    }}
+                    className="relative h-full w-full will-change-transform"
+                  >
+                    <Image
+                      src={project.stageImage}
+                      alt=""
+                      fill
+                      sizes="100vw"
+                      priority={idx === 0}
+                      className="object-cover"
+                    />
+                  </div>
+                </div>
+
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#07080A]/65 via-transparent to-[#07080A]/25"
+                />
+
+                <div
+                  ref={(el) => {
+                    stageVeilRefs.current[idx] = el;
+                  }}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 bg-[#07080A] opacity-0 will-change-[opacity]"
+                />
+              </div>
+            ))}
+
+            {/* Right-Edge Interactive Chapter Rail */}
+            <div className="absolute start-5 md:start-7 top-1/2 -translate-y-1/2 z-30 flex flex-col items-center gap-3 rounded-full bg-[#07080A]/60 backdrop-blur-md border border-white/10 px-2.5 py-3.5">
+              <span className="text-[11px] font-medium text-white tabular-nums tracking-normal">
+                {activeProject.index}
+              </span>
+
+              <nav
+                aria-label={WORK_UI.chapterAriaLabel}
+                className="flex flex-col items-center gap-2"
+              >
+                {PROJECTS.map((project, idx) => {
+                  const isActive = activeIndex === idx;
+                  return (
+                    <button
+                      key={project.index}
+                      type="button"
+                      onClick={() => handleChapterClick(idx)}
+                      aria-label={`${WORK_UI.jumpToProjectPrefix} ${project.title}`}
+                      aria-current={isActive ? "step" : undefined}
+                      className="group py-0.5 px-1.5 flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white"
+                    >
+                      <span
+                        style={
+                          isActive
+                            ? { backgroundColor: project.accentColor }
+                            : undefined
+                        }
+                        className={cn(
+                          "block w-[2px] rounded-full transition-all duration-300",
+                          isActive
+                            ? "h-7"
+                            : "h-2.5 bg-white/30 group-hover:bg-white/65"
+                        )}
+                      />
+                    </button>
+                  );
+                })}
+              </nav>
+
+              <span className="text-[11px] font-light text-white/40 tabular-nums tracking-normal">
+                {PROJECTS[PROJECTS.length - 1]?.index}
+              </span>
+            </div>
+
+            {/* Stationary Carved Bay (locked above all 4 stages) */}
+            <div className="absolute -bottom-[1px] end-6 md:end-10 z-30 pt-3 px-3 pb-[1px] rounded-t-[24px] bg-[#07080A]">
+              {/* Physical left/right anchors match the SVG arc's fixed coordinate direction. */}
+              <svg
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+                className="pointer-events-none absolute bottom-0 right-[calc(100%-1px)] w-6 h-6 text-[#07080A]"
+              >
+                <path
+                  d="M 0 24 L 24 24 L 24 0 A 24 24 0 0 1 0 24 Z"
+                  fill="currentColor"
+                />
+              </svg>
+              <svg
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+                className="pointer-events-none absolute bottom-0 left-[calc(100%-1px)] -scale-x-100 w-6 h-6 text-[#07080A]"
+              >
+                <path
+                  d="M 0 24 L 24 24 L 24 0 A 24 24 0 0 1 0 24 Z"
+                  fill="currentColor"
+                />
+              </svg>
+
+              <Link
+                ref={cardRef}
+                href={activeProject.href}
+                aria-label={activeProject.title}
+                onPointerEnter={handleCardPointerEnter}
+                onPointerLeave={handleCardPointerLeave}
+                className="group relative block overflow-hidden rounded-xl w-[285px] md:w-[320px] aspect-[16/10] bg-[#07080A] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#07080A]"
+              >
+                <span className="sr-only">{activeProject.title}</span>
+
+                <div
+                  ref={ambientLayerRef}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 z-[5] will-change-[opacity]"
+                >
+                  {PROJECTS.map((project, idx) => (
+                    <div
+                      key={project.index}
+                      className={cn(
+                        "absolute inset-0 transition-opacity duration-500",
+                        activeIndex === idx ? "opacity-100" : "opacity-0"
+                      )}
+                      style={{
+                        background: `radial-gradient(circle at 50% 54%, ${project.accentColor}1A 0%, ${project.accentColor}08 38%, transparent 70%)`,
+                      }}
+                    />
+                  ))}
+                  <div
+                    className="absolute inset-0 opacity-[0.035] bg-repeat"
+                    style={{ backgroundImage: MICRO_GRAIN_BACKGROUND }}
+                  />
+                </div>
+
+                <div
+                  ref={signatureWrapRef}
+                  className="relative z-10 flex h-full w-full items-center justify-center will-change-[transform,opacity]"
+                >
+                  <span
+                    ref={signatureRevealRef}
+                    dir="ltr"
+                    style={{ color: activeProject.accentColor }}
+                    className={cn(
+                      mrDafoe.className,
+                      "inline-block -rotate-6 text-[54px] sm:text-[62px] md:text-[68px] leading-[0.95] tracking-normal select-none px-3 py-2 will-change-[clip-path,opacity]"
+                    )}
+                  >
+                    {activeProject.signature}
+                  </span>
+                </div>
+
+                {canHover && (
+                  <>
+                    <div
+                      ref={apertureLayerRef}
+                      style={{ clipPath: RESTING_APERTURE_CLIP }}
+                      className="pointer-events-none absolute inset-0 z-20 overflow-hidden rounded-xl will-change-[clip-path]"
+                    >
+                      {PROJECTS.map((project, idx) =>
+                        project.previewVideo ? (
+                          <video
+                            key={project.index}
+                            ref={(el) => {
+                              videoRefs.current[idx] = el;
+                            }}
+                            muted
+                            loop
+                            playsInline
+                            preload={project.previewPoster ? "none" : "metadata"}
+                            poster={project.previewPoster}
+                            aria-hidden="true"
+                            onLoadedMetadata={(event) => {
+                              if (!project.previewPoster) {
+                                event.currentTarget.currentTime = 0.1;
+                              }
+                            }}
+                            className={cn(
+                              "absolute inset-0 h-full w-full object-cover will-change-transform transition-opacity duration-200",
+                              activeIndex === idx
+                                ? "opacity-100"
+                                : "opacity-0 pointer-events-none"
+                            )}
+                          >
+                            {project.previewVideo.webm && (
+                              <source
+                                src={project.previewVideo.webm}
+                                type="video/webm"
+                              />
+                            )}
+                            <source
+                              src={project.previewVideo.mp4}
+                              type="video/mp4"
+                            />
+                          </video>
+                        ) : null
+                      )}
+                    </div>
+
+                    {/* Physical top/left offsets align the 28px glint & ring to clip-path center (28px, 28px). */}
+                    <span
+                      ref={glintWrapRef}
+                      aria-hidden="true"
+                      className="pointer-events-none absolute top-3.5 left-3.5 z-[25] h-7 w-7 overflow-hidden rounded-full will-change-[transform,opacity]"
+                    >
+                      <span
+                        ref={glintBarRef}
+                        aria-hidden="true"
+                        className="pointer-events-none absolute -top-3 left-1/2 h-14 w-2.5 -translate-x-1/2 bg-gradient-to-r from-transparent via-white/50 to-transparent opacity-0 will-change-transform"
+                      />
+                    </span>
+
+                    <span
+                      ref={apertureRingRef}
+                      aria-hidden="true"
+                      className="pointer-events-none absolute top-3.5 left-3.5 z-30 h-7 w-7 rounded-full border border-white/35 transition-none will-change-[transform,opacity]"
+                    />
+                  </>
+                )}
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

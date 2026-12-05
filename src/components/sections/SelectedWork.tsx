@@ -2,11 +2,18 @@
 
 /**
  * @module src/components/sections/SelectedWork
- * @purpose Renders Selected Work as a 4-project desktop pinned Macro Iris Bloom stage with mobile/reduced-motion fallback.
+ * @purpose Renders Selected Work as a 4-project desktop pinned Macro Iris Bloom stage with a mobile single-stage tap/swipe Macro Iris fallback.
  * @deps react, next/image, next/link, @gsap/react, lenis/react, @/src/components/primitives/Container, @/src/content/projects, @/src/lib/cn, @/src/lib/fonts, @/src/lib/gsap
- * @invariants Never mount aperture video on touch/reduced-motion; guard activeIndex updates to prevent 60fps re-renders; animate compositor properties only.
+ * @invariants Never mount aperture video on touch/reduced-motion; keep desktop and mobile state isolated; animate compositor properties only.
  */
-import { type PointerEvent, useCallback, useEffect, useRef, useState } from "react";
+import {
+  type PointerEvent,
+  type TouchEvent,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useGSAP } from "@gsap/react";
@@ -40,90 +47,383 @@ const WIPE_MIDPOINTS = PROJECTS.slice(0, -1).map((_, idx) => {
   return (wipeStart + WIPE_DURATION * 0.5) / TOTAL_DURATION;
 });
 
-function MobileStageStack() {
+function MobileStageIris({
+  prefersReducedMotion,
+}: {
+  readonly prefersReducedMotion: boolean;
+}) {
+  const mobileFrameRef = useRef<HTMLDivElement | null>(null);
+  const mobileBayRef = useRef<HTMLDivElement | null>(null);
+  const mobileLayerRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const mobileImageRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const mobileVeilRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const mobileSigRef = useRef<HTMLSpanElement | null>(null);
+
+  const mobileActiveIndexRef = useRef(0);
+  const isMobileAnimatingRef = useRef(false);
+  const mobileTlRef = useRef<gsap.core.Timeline | null>(null);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const hasMountedSigRef = useRef(false);
+
+  const [mobileActiveIndex, setMobileActiveIndex] = useState(0);
+
+  useEffect(() => {
+    mobileLayerRefs.current.forEach((layer, idx) => {
+      if (!layer) return;
+      gsap.set(layer, {
+        zIndex: idx === 0 ? 10 : 1,
+        opacity: idx === 0 ? 1 : 0,
+        clipPath: "none",
+      });
+    });
+
+    return () => {
+      mobileTlRef.current?.kill();
+    };
+  }, []);
+
+  useGSAP(
+    () => {
+      const sigEl = mobileSigRef.current;
+      if (!sigEl) return;
+
+      if (!hasMountedSigRef.current) {
+        hasMountedSigRef.current = true;
+        return;
+      }
+
+      if (prefersReducedMotion) {
+        gsap.set(sigEl, { clipPath: "none", opacity: 1 });
+        return;
+      }
+
+      gsap.killTweensOf(sigEl);
+      gsap.fromTo(
+        sigEl,
+        {
+          clipPath: "inset(-25% 100% -25% -15%)",
+          opacity: 0.9,
+        },
+        {
+          clipPath: "inset(-25% -15% -25% -15%)",
+          opacity: 1,
+          duration: 0.6,
+          ease: "power2.out",
+        }
+      );
+    },
+    { scope: mobileBayRef, dependencies: [mobileActiveIndex, prefersReducedMotion] }
+  );
+
+  const goToMobileProject = useCallback((targetIndex: number) => {
+    const currentIndex = mobileActiveIndexRef.current;
+    if (
+      isMobileAnimatingRef.current ||
+      targetIndex === currentIndex ||
+      targetIndex < 0 ||
+      targetIndex >= PROJECTS.length
+    ) {
+      return;
+    }
+
+    const frameEl = mobileFrameRef.current;
+    const bayEl = mobileBayRef.current;
+    const incomingLayer = mobileLayerRefs.current[targetIndex];
+    const incomingImage = mobileImageRefs.current[targetIndex];
+    const outgoingLayer = mobileLayerRefs.current[currentIndex];
+    const outgoingImage = mobileImageRefs.current[currentIndex];
+    const outgoingVeil = mobileVeilRefs.current[currentIndex];
+
+    if (!frameEl || !bayEl || !incomingLayer || !outgoingLayer) {
+      return;
+    }
+
+    isMobileAnimatingRef.current = true;
+    mobileActiveIndexRef.current = targetIndex;
+    setMobileActiveIndex(targetIndex);
+
+    mobileTlRef.current?.kill();
+
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      gsap.set(incomingLayer, { zIndex: 20, opacity: 0, clipPath: "none" });
+      gsap.set(outgoingLayer, { zIndex: 10, clipPath: "none" });
+
+      const reducedTl = gsap.timeline({
+        onComplete: () => {
+          gsap.set(outgoingLayer, { zIndex: 1, opacity: 0, clipPath: "none" });
+          gsap.set(incomingLayer, { zIndex: 10, opacity: 1, clipPath: "none" });
+          isMobileAnimatingRef.current = false;
+        },
+      });
+
+      reducedTl
+        .to(outgoingLayer, { opacity: 0, duration: 0.2, ease: "power1.out" }, 0)
+        .to(incomingLayer, { opacity: 1, duration: 0.2, ease: "power1.out" }, 0);
+
+      mobileTlRef.current = reducedTl;
+      return;
+    }
+
+    const frameRect = frameEl.getBoundingClientRect();
+    const bayRect = bayEl.getBoundingClientRect();
+    const cx = Math.round(bayRect.left - frameRect.left + bayRect.width * 0.5);
+    const cy = Math.round(bayRect.top - frameRect.top + bayRect.height * 0.5);
+    const maxR = Math.ceil(Math.hypot(frameRect.width, frameRect.height)) + 32;
+
+    gsap.set(outgoingLayer, { zIndex: 10, opacity: 1, clipPath: "none" });
+    if (outgoingVeil) gsap.set(outgoingVeil, { opacity: 0 });
+    if (outgoingImage) gsap.set(outgoingImage, { scale: 1 });
+
+    gsap.set(incomingLayer, {
+      zIndex: 20,
+      opacity: 1,
+      clipPath: `circle(0px at ${cx}px ${cy}px)`,
+    });
+    if (incomingImage) gsap.set(incomingImage, { scale: 1.07 });
+
+    const irisTl = gsap.timeline({
+      onComplete: () => {
+        gsap.set(outgoingLayer, { zIndex: 1, opacity: 0, clipPath: "none" });
+        if (outgoingVeil) gsap.set(outgoingVeil, { opacity: 0 });
+        if (outgoingImage) gsap.set(outgoingImage, { scale: 1 });
+        gsap.set(incomingLayer, { zIndex: 10, clipPath: "none" });
+        isMobileAnimatingRef.current = false;
+      },
+    });
+
+    irisTl.to(
+      incomingLayer,
+      {
+        clipPath: `circle(${maxR}px at ${cx}px ${cy}px)`,
+        duration: 0.65,
+        ease: "power3.inOut",
+      },
+      0
+    );
+
+    if (incomingImage) {
+      irisTl.to(
+        incomingImage,
+        { scale: 1, duration: 0.65, ease: "power3.inOut" },
+        0
+      );
+    }
+
+    if (outgoingVeil) {
+      irisTl.to(
+        outgoingVeil,
+        { opacity: 0.4, duration: 0.65, ease: "power3.inOut" },
+        0
+      );
+    }
+
+    if (outgoingImage) {
+      irisTl.to(
+        outgoingImage,
+        { scale: 0.96, duration: 0.65, ease: "power3.inOut" },
+        0
+      );
+    }
+
+    mobileTlRef.current = irisTl;
+  }, []);
+
+  const handleTouchStart = (event: TouchEvent<HTMLDivElement>) => {
+    const touch = event.touches[0];
+    if (!touch) return;
+    touchStartRef.current = { x: touch.clientX, y: touch.clientY };
+  };
+
+  const handleTouchEnd = (event: TouchEvent<HTMLDivElement>) => {
+    const start = touchStartRef.current;
+    touchStartRef.current = null;
+    if (!start) return;
+
+    const touch = event.changedTouches[0];
+    if (!touch) return;
+
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+
+    // Require clear horizontal intent so normal vertical page scrolling passes through untouched.
+    if (Math.abs(dx) <= 40 || Math.abs(dx) <= Math.abs(dy) * 1.2) {
+      return;
+    }
+
+    if (dx < -40) {
+      goToMobileProject(
+        Math.min(PROJECTS.length - 1, mobileActiveIndexRef.current + 1)
+      );
+    } else if (dx > 40) {
+      goToMobileProject(Math.max(0, mobileActiveIndexRef.current - 1));
+    }
+  };
+
+  const mobileActiveProject = PROJECTS[mobileActiveIndex] ?? PROJECTS[0];
+
   return (
-    <div className="px-4 max-w-[1600px] mx-auto space-y-8">
-      {PROJECTS.map((project, idx) => (
-        <article
-          key={project.index}
-          className="relative min-h-[72svh] w-full overflow-hidden rounded-2xl bg-[#0E1015]"
-        >
-          <Image
-            src={project.stageImage}
-            alt=""
-            fill
-            sizes="100vw"
-            priority={idx === 0}
-            className="object-cover"
-          />
-
+    <div
+      className={cn(
+        "w-full bg-[#07080A] px-3 py-4",
+        prefersReducedMotion ? "block" : "md:hidden"
+      )}
+    >
+      <div
+        ref={mobileFrameRef}
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+        className="relative h-[76svh] min-h-[500px] max-h-[680px] w-full overflow-hidden rounded-[24px] bg-[#07080A] touch-pan-y"
+      >
+        {PROJECTS.map((project, idx) => (
           <div
+            key={project.index}
+            ref={(el) => {
+              mobileLayerRefs.current[idx] = el;
+            }}
+            className={cn(
+              "absolute inset-0 overflow-hidden will-change-[transform,clip-path,opacity]",
+              idx === 0 ? "z-10 opacity-100" : "z-[1] opacity-0"
+            )}
+          >
+            <div
+              ref={(el) => {
+                mobileImageRefs.current[idx] = el;
+              }}
+              className="relative h-full w-full will-change-transform"
+            >
+              <Image
+                src={project.stageImage}
+                alt=""
+                fill
+                sizes="100vw"
+                priority={idx === 0}
+                className="object-cover"
+              />
+            </div>
+
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#07080A]/65 via-transparent to-[#07080A]/25"
+            />
+
+            <div
+              ref={(el) => {
+                mobileVeilRefs.current[idx] = el;
+              }}
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-[#07080A] opacity-0 will-change-[opacity]"
+            />
+          </div>
+        ))}
+
+        {/* Stationary Bottom-Center Carved Bay (physical horizontal centering matches the circular iris origin) */}
+        <div
+          ref={mobileBayRef}
+          className="absolute bottom-0 left-1/2 -translate-x-1/2 z-30 pt-3 px-3 pb-0 rounded-t-[24px] bg-[#07080A]"
+        >
+          {/* Physical left/right anchors match the SVG arc's fixed coordinate direction. */}
+          <svg
+            viewBox="0 0 24 24"
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#07080A]/65 via-transparent to-[#07080A]/25"
-          />
+            className="pointer-events-none absolute bottom-0 right-[calc(100%-1px)] w-6 h-6 text-[#07080A]"
+          >
+            <path
+              d="M 0 24 L 24 24 L 24 0 A 24 24 0 0 1 0 24 Z"
+              fill="currentColor"
+            />
+          </svg>
+          <svg
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+            className="pointer-events-none absolute bottom-0 left-[calc(100%-1px)] -scale-x-100 w-6 h-6 text-[#07080A]"
+          >
+            <path
+              d="M 0 24 L 24 24 L 24 0 A 24 24 0 0 1 0 24 Z"
+              fill="currentColor"
+            />
+          </svg>
 
-          <div className="absolute -bottom-[1px] start-1/2 translate-x-1/2 md:start-auto md:translate-x-0 md:end-10 z-10 bg-[#07080A] pt-3 px-3 pb-[1px] rounded-t-[24px]">
-            {/* Physical left/right anchors match the SVG arc's fixed coordinate direction. */}
-            <svg
-              viewBox="0 0 24 24"
+          <Link
+            href={mobileActiveProject.href}
+            aria-label={mobileActiveProject.title}
+            className="relative flex w-[240px] sm:w-[270px] aspect-[16/10] items-center justify-center overflow-hidden rounded-xl bg-[#07080A] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#07080A]"
+          >
+            <span className="sr-only">{mobileActiveProject.title}</span>
+
+            <div
               aria-hidden="true"
-              className="pointer-events-none absolute bottom-0 right-[calc(100%-1px)] w-6 h-6 text-[#07080A]"
+              className="pointer-events-none absolute inset-0 z-[5]"
             >
-              <path
-                d="M 0 24 L 24 24 L 24 0 A 24 24 0 0 1 0 24 Z"
-                fill="currentColor"
-              />
-            </svg>
-            <svg
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-              className="pointer-events-none absolute bottom-0 left-[calc(100%-1px)] -scale-x-100 w-6 h-6 text-[#07080A]"
-            >
-              <path
-                d="M 0 24 L 24 24 L 24 0 A 24 24 0 0 1 0 24 Z"
-                fill="currentColor"
-              />
-            </svg>
-
-            <Link
-              href={project.href}
-              aria-label={project.title}
-              className="relative block overflow-hidden rounded-xl w-[232px] sm:w-[285px] md:w-[320px] max-w-[calc(100vw-112px)] sm:max-w-none aspect-[16/10] bg-[#07080A] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#07080A]"
-            >
-              <span className="sr-only">{project.title}</span>
-
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 z-[5]"
-              >
+              {PROJECTS.map((project, idx) => (
                 <div
-                  className="absolute inset-0"
+                  key={project.index}
+                  className={cn(
+                    "absolute inset-0 transition-opacity duration-500",
+                    mobileActiveIndex === idx ? "opacity-100" : "opacity-0"
+                  )}
                   style={{
                     background: `radial-gradient(circle at 50% 54%, ${project.accentColor}1A 0%, ${project.accentColor}08 38%, transparent 70%)`,
                   }}
                 />
-                <div
-                  className="absolute inset-0 opacity-[0.035] bg-repeat"
-                  style={{ backgroundImage: MICRO_GRAIN_BACKGROUND }}
-                />
-              </div>
+              ))}
+              <div
+                className="absolute inset-0 opacity-[0.035] bg-repeat"
+                style={{ backgroundImage: MICRO_GRAIN_BACKGROUND }}
+              />
+            </div>
 
-              <div className="relative z-10 flex h-full w-full items-center justify-center">
-                <span
-                  dir="ltr"
-                  style={{ color: project.accentColor }}
-                  className={cn(
-                    mrDafoe.className,
-                    "inline-block -rotate-6 text-[54px] sm:text-[62px] md:text-[68px] leading-[0.95] tracking-normal select-none px-3 py-2"
-                  )}
-                >
-                  {project.signature}
+            <span
+              ref={mobileSigRef}
+              dir="ltr"
+              style={{ color: mobileActiveProject.accentColor }}
+              className={cn(
+                mrDafoe.className,
+                "relative z-10 inline-block -rotate-6 text-[48px] sm:text-[54px] leading-[0.95] tracking-normal select-none px-3 py-2 will-change-[clip-path,opacity]"
+              )}
+            >
+              {mobileActiveProject.signature}
+            </span>
+          </Link>
+        </div>
+      </div>
+
+      {/* Compact Horizontal Chapter Pill Bar */}
+      <div className="mt-3.5 flex justify-center">
+        <nav
+          aria-label={WORK_UI.chapterAriaLabel}
+          className="inline-flex items-center gap-1.5 rounded-full bg-[#0D0F14] border border-white/10 p-1.5"
+        >
+          {PROJECTS.map((project, idx) => {
+            const isActive = mobileActiveIndex === idx;
+            return (
+              <button
+                key={project.index}
+                type="button"
+                onClick={() => goToMobileProject(idx)}
+                aria-label={`${WORK_UI.jumpToProjectPrefix} ${project.title}`}
+                aria-current={isActive ? "step" : undefined}
+                className={cn(
+                  "rounded-full text-xs transition-all duration-300 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white",
+                  isActive
+                    ? "bg-white/10 text-white px-4 py-1.5 font-medium flex items-center gap-2"
+                    : "text-white/45 hover:text-white/80 px-3 py-1.5 font-normal"
+                )}
+              >
+                {isActive && (
+                  <span
+                    aria-hidden="true"
+                    className="h-1.5 w-1.5 rounded-full"
+                    style={{ backgroundColor: project.accentColor }}
+                  />
+                )}
+                <span className="tabular-nums tracking-normal">
+                  {project.index}
                 </span>
-              </div>
-            </Link>
-          </div>
-        </article>
-      ))}
+              </button>
+            );
+          })}
+        </nav>
+      </div>
     </div>
   );
 }
@@ -692,9 +992,7 @@ export function SelectedWork() {
         </span>
       </Container>
 
-      <div className={prefersReducedMotion ? "block" : "md:hidden"}>
-        <MobileStageStack />
-      </div>
+      <MobileStageIris prefersReducedMotion={prefersReducedMotion} />
 
       {!prefersReducedMotion && (
         <div

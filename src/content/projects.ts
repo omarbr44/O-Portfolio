@@ -43,7 +43,7 @@ export const PROJECTS: readonly ProjectItem[] = [
     signature: "Live Bid",
     accentColor: "#FF5A36",
     href: "#work",
-    stageImage: "/videos/hero-poster.webp",
+    stageImage: "/projects/project2.jpeg",
     previewVideo: {
       mp4: "/videos/hero-mobile.mp4",
       webm: "/videos/hero-mobile.webm",
@@ -56,7 +56,7 @@ export const PROJECTS: readonly ProjectItem[] = [
     accentColor: "#2DD4BF",
     href: "#work",
     // TODO: Replace with custom stage image & UI clip
-    stageImage: "/projects/project1.jpeg",
+    stageImage: "/projects/project3.jpeg",
     previewVideo: {
       mp4: "/videos/hero-mobile.mp4",
       webm: "/videos/hero-mobile.webm",
@@ -69,7 +69,7 @@ export const PROJECTS: readonly ProjectItem[] = [
     accentColor: "#A78BFA",
     href: "#work",
     // TODO: Replace with custom stage image & UI clip
-    stageImage: "/videos/hero-poster.webp",
+    stageImage: "/projects/project4.jpeg",
     previewVideo: {
       mp4: "/videos/hero-mobile.mp4",
       webm: "/videos/hero-mobile.webm",

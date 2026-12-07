@@ -30,15 +30,14 @@ export function Header() {
 
   const handleContactClick = useCallback(
     (event: MouseEvent<HTMLAnchorElement>) => {
-      event.preventDefault();
       setIsMenuOpen(false);
       if (lenis) {
+        event.preventDefault();
         lenis.start();
-        lenis.scrollTo("#contact");
-      } else {
-        document
-          .getElementById("contact")
-          ?.scrollIntoView({ behavior: "smooth" });
+        lenis.scrollTo("#contact", {
+          duration: 1.35,
+          easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+        });
       }
     },
     [lenis]

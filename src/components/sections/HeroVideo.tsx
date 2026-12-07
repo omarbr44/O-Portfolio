@@ -126,7 +126,7 @@ export function HeroVideo() {
     >
       <div
         className={cn(
-          "relative h-full w-full [@media(min-aspect-ratio:16/9)]:w-auto [@media(min-aspect-ratio:16/9)]:aspect-video will-change-[transform,opacity] transition-[transform,opacity] duration-[1100ms] ease-[cubic-bezier(0.22,1,0.36,1)]",
+          "relative h-full w-full [@media(min-aspect-ratio:16/9)]:w-auto [@media(min-aspect-ratio:16/9)]:aspect-video transition-[transform,opacity] duration-[1100ms] ease-[cubic-bezier(0.22,1,0.36,1)]",
           isVideoVisible ? "opacity-100 scale-100" : "opacity-0 scale-[1.035]"
         )}
       >

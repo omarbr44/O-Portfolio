@@ -145,7 +145,10 @@ export function Contact() {
 
   const handleBackToTop = () => {
     if (lenis) {
-      lenis.scrollTo(0);
+      lenis.scrollTo(0, {
+        duration: 1.35,
+        easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+      });
     } else {
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
@@ -179,7 +182,7 @@ export function Contact() {
           <div className="overflow-hidden pt-2 pb-4 sm:py-3">
             <h2
               ref={headlineRef}
-              className="text-[clamp(2.75rem,9.5vw,6.75rem)] font-bold leading-[1.22] sm:leading-[1.12] tracking-normal text-[#F5F3EE] will-change-transform"
+              className="text-[clamp(2.75rem,9.5vw,6.75rem)] font-bold leading-[1.22] sm:leading-[1.12] tracking-normal text-[#F5F3EE]"
             >
               {CONTACT_CONTENT.headline}
             </h2>
@@ -187,10 +190,7 @@ export function Contact() {
 
           <div className="mt-10 sm:mt-12 flex w-full max-w-[300px] sm:max-w-none flex-col sm:flex-row items-center justify-center gap-3.5 sm:gap-4">
             {/* Button 1 — Primary WhatsApp */}
-            <div
-              ref={whatsappWrapRef}
-              className="w-full sm:w-auto will-change-[transform,opacity]"
-            >
+            <div ref={whatsappWrapRef} className="w-full sm:w-auto">
               <a
                 href={whatsappUrl}
                 target="_blank"
@@ -225,10 +225,7 @@ export function Contact() {
             </div>
 
             {/* Button 2 — Secondary Copy Email */}
-            <div
-              ref={emailWrapRef}
-              className="w-full sm:w-auto will-change-[transform,opacity]"
-            >
+            <div ref={emailWrapRef} className="w-full sm:w-auto">
               <button
                 type="button"
                 onClick={handleCopyEmail}

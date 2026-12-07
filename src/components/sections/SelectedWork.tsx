@@ -222,22 +222,45 @@ function MobileStageIris({
     const maxR = Math.ceil(Math.hypot(frameRect.width, frameRect.height)) + 32;
 
     gsap.set(outgoingLayer, { zIndex: 10, opacity: 1, clipPath: "none" });
-    if (outgoingVeil) gsap.set(outgoingVeil, { opacity: 0 });
-    if (outgoingImage) gsap.set(outgoingImage, { scale: 1 });
+    if (outgoingVeil) {
+      gsap.set(outgoingVeil, { opacity: 0, willChange: "opacity" });
+    }
+    if (outgoingImage) {
+      gsap.set(outgoingImage, { scale: 1, willChange: "transform" });
+    }
 
     gsap.set(incomingLayer, {
       zIndex: 20,
       opacity: 1,
       clipPath: `circle(0px at ${cx}px ${cy}px)`,
+      willChange: "clip-path",
     });
-    if (incomingImage) gsap.set(incomingImage, { scale: 1.07 });
+    if (incomingImage) {
+      gsap.set(incomingImage, { scale: 1.07, willChange: "transform" });
+    }
 
     const irisTl = gsap.timeline({
       onComplete: () => {
-        gsap.set(outgoingLayer, { zIndex: 1, opacity: 0, clipPath: "none" });
-        if (outgoingVeil) gsap.set(outgoingVeil, { opacity: 0 });
-        if (outgoingImage) gsap.set(outgoingImage, { scale: 1 });
-        gsap.set(incomingLayer, { zIndex: 10, clipPath: "none" });
+        gsap.set(outgoingLayer, {
+          zIndex: 1,
+          opacity: 0,
+          clipPath: "none",
+          clearProps: "willChange",
+        });
+        if (outgoingVeil) {
+          gsap.set(outgoingVeil, { opacity: 0, clearProps: "willChange" });
+        }
+        if (outgoingImage) {
+          gsap.set(outgoingImage, { scale: 1, clearProps: "willChange" });
+        }
+        gsap.set(incomingLayer, {
+          zIndex: 10,
+          clipPath: "none",
+          clearProps: "willChange",
+        });
+        if (incomingImage) {
+          gsap.set(incomingImage, { clearProps: "willChange" });
+        }
         isMobileAnimatingRef.current = false;
       },
     });
@@ -401,7 +424,7 @@ function MobileStageIris({
               mobileLayerRefs.current[idx] = el;
             }}
             className={cn(
-              "absolute inset-0 overflow-hidden will-change-[transform,clip-path,opacity]",
+              "absolute inset-0 overflow-hidden",
               idx === 0 ? "z-10 opacity-100" : "z-[1] opacity-0"
             )}
           >
@@ -409,7 +432,7 @@ function MobileStageIris({
               ref={(el) => {
                 mobileImageRefs.current[idx] = el;
               }}
-              className="relative h-full w-full will-change-transform"
+              className="relative h-full w-full"
             >
               <Image
                 src={project.stageImage}
@@ -431,7 +454,7 @@ function MobileStageIris({
                 mobileVeilRefs.current[idx] = el;
               }}
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-[#07080A] opacity-0 will-change-[opacity]"
+              className="pointer-events-none absolute inset-0 bg-[#07080A] opacity-0"
             />
           </div>
         ))}
@@ -1134,20 +1157,20 @@ export function SelectedWork() {
                   stageLayerRefs.current[idx] = el;
                 }}
                 style={{ zIndex: idx + 1 }}
-                className="absolute inset-0 overflow-hidden will-change-[transform,clip-path,opacity]"
+                className="absolute inset-0 overflow-hidden"
               >
                 {/* Separate parallax and hover wrappers prevent ScrollTrigger from overwriting hover scale. */}
                 <div
                   ref={(el) => {
                     stageParallaxRefs.current[idx] = el;
                   }}
-                  className="absolute inset-0 will-change-transform"
+                  className="absolute inset-0"
                 >
                   <div
                     ref={(el) => {
                       stageHoverRefs.current[idx] = el;
                     }}
-                    className="relative h-full w-full will-change-transform"
+                    className="relative h-full w-full"
                   >
                     <Image
                       src={project.stageImage}
@@ -1170,7 +1193,7 @@ export function SelectedWork() {
                     stageVeilRefs.current[idx] = el;
                   }}
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 bg-[#07080A] opacity-0 will-change-[opacity]"
+                  className="pointer-events-none absolute inset-0 bg-[#07080A] opacity-0"
                 />
               </div>
             ))}

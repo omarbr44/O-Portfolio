@@ -3,12 +3,13 @@
 /**
  * @module src/components/layout/Header
  * @purpose Renders the fixed 3-point RTL floating header synchronized with the intro reveal phases.
- * @deps react, next/link, @phosphor-icons/react, @/src/components/primitives/Container, @/src/components/layout/NavOverlay, @/src/components/providers/IntroContext, @/src/content/site, @/src/lib/cn
+ * @deps react, next/link, @phosphor-icons/react, lenis/react, @/src/components/primitives/Container, @/src/components/layout/NavOverlay, @/src/components/providers/IntroContext, @/src/content/site, @/src/lib/cn
  * @invariants Keep transparent backdrop and strict 3-column grid; wordmark must match IntroCurtain font-light and leading-none.
  */
-import { useCallback, useState } from "react";
+import { type MouseEvent, useCallback, useState } from "react";
 import Link from "next/link";
 import { EnvelopeSimple } from "@phosphor-icons/react";
+import { useLenis } from "lenis/react";
 import { NavOverlay } from "@/src/components/layout/NavOverlay";
 import { Container } from "@/src/components/primitives/Container";
 import { hasReachedPhase, useIntro } from "@/src/components/providers/IntroContext";
@@ -18,6 +19,7 @@ import { cn } from "@/src/lib/cn";
 export function Header() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const { phase, headerWordmarkRef } = useIntro();
+  const lenis = useLenis();
 
   const isWordmarkVisible = hasReachedPhase(phase, "black");
   const areSideButtonsVisible = hasReachedPhase(phase, "copy");
@@ -25,6 +27,22 @@ export function Header() {
   const handleClose = useCallback(() => {
     setIsMenuOpen(false);
   }, []);
+
+  const handleContactClick = useCallback(
+    (event: MouseEvent<HTMLAnchorElement>) => {
+      event.preventDefault();
+      setIsMenuOpen(false);
+      if (lenis) {
+        lenis.start();
+        lenis.scrollTo("#contact");
+      } else {
+        document
+          .getElementById("contact")
+          ?.scrollIntoView({ behavior: "smooth" });
+      }
+    },
+    [lenis]
+  );
 
   return (
     <>
@@ -91,6 +109,7 @@ export function Header() {
             >
               <a
                 href="#contact"
+                onClick={handleContactClick}
                 aria-label={SITE_CONTENT.uiLabels.contactTrigger}
                 className="min-w-11 min-h-11 inline-flex items-center justify-end text-white transition-opacity duration-300 hover:opacity-75 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#07080A]"
               >

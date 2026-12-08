@@ -1127,7 +1127,7 @@ export function SelectedWork() {
     <section
       id="work"
       aria-label={WORK_SECTION.heading}
-      className="bg-[#07080A] pt-24 md:pt-28 pb-10 md:pb-16"
+      className="relative z-10 isolate bg-[#07080A] pt-24 md:pt-28 pb-10 md:pb-16"
     >
       <Container className="pb-6 flex items-center justify-between">
         <h2 className="text-xs font-light tracking-normal text-white/55">

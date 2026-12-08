@@ -1,6 +1,8 @@
+export type NavTarget = "top" | "#work" | "#contact";
+
 export interface NavLink {
   readonly label: string;
-  readonly href: string;
+  readonly target: NavTarget;
 }
 
 export type SocialId = "github" | "linkedin" | "x";
@@ -40,9 +42,9 @@ export const SITE_CONTENT: SiteContent = {
       "معرض أعمال عمر بارجاء، مطوّر واجهات أمامية متخصص في بناء تجارب رقمية عالية الدقة والأداء.",
   },
   navLinks: [
-    { label: "الأعمال", href: "#work" },
-    { label: "المنهجية", href: "#approach" },
-    { label: "تواصل", href: "#contact" },
+    { label: "الرئيسية", target: "top" },
+    { label: "الأعمال", target: "#work" },
+    { label: "تواصل", target: "#contact" },
   ],
   socials: [
     {

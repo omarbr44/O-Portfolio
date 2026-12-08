@@ -45,7 +45,7 @@ export function Header() {
 
   return (
     <>
-      <header className="fixed inset-x-0 top-0 z-40 mix-blend-difference pt-[max(1.25rem,env(safe-area-inset-top))] pb-4 md:py-6">
+      <header className="fixed inset-x-0 top-0 z-[80] mix-blend-difference pt-[max(1.25rem,env(safe-area-inset-top))] pb-4 md:py-6">
         <Container>
           <div className="grid grid-cols-3 items-center">
             <div
@@ -66,17 +66,21 @@ export function Header() {
                 aria-expanded={isMenuOpen}
                 aria-controls="site-nav-overlay"
                 onClick={() => setIsMenuOpen((prev) => !prev)}
-                className="min-w-11 min-h-11 inline-flex items-center justify-start text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#07080A]"
+                className="group min-w-11 min-h-11 inline-flex items-center justify-start text-white cursor-pointer transition-opacity duration-300 hover:opacity-75 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#07080A]"
               >
                 <span className="flex flex-col justify-center gap-[6px]">
                   <span
                     className={`block h-[2px] w-6 bg-white transition-transform duration-300 ${
-                      isMenuOpen ? "translate-y-1 rotate-45" : ""
+                      isMenuOpen
+                        ? "translate-y-1 rotate-45"
+                        : "group-hover:-translate-y-0.5"
                     }`}
                   />
                   <span
                     className={`block h-[2px] w-6 bg-white transition-transform duration-300 ${
-                      isMenuOpen ? "-translate-y-1 -rotate-45" : ""
+                      isMenuOpen
+                        ? "-translate-y-1 -rotate-45"
+                        : "group-hover:translate-y-0.5"
                     }`}
                   />
                 </span>

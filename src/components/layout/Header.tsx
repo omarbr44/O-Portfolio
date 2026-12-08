@@ -2,19 +2,23 @@
 
 /**
  * @module src/components/layout/Header
- * @purpose Renders the fixed 3-point RTL floating header synchronized with the intro reveal phases.
- * @deps react, next/link, @phosphor-icons/react, lenis/react, @/src/components/primitives/Container, @/src/components/layout/NavOverlay, @/src/components/providers/IntroContext, @/src/content/site, @/src/lib/cn
- * @invariants Keep transparent backdrop and strict 3-column grid; wordmark must match IntroCurtain font-light and leading-none.
+ * @purpose Renders the fixed 3-point RTL floating header with the BrandLogo monogram synchronized with the intro reveal phases.
+ * @deps react, @phosphor-icons/react, lenis/react, @/src/components/primitives/Container, @/src/components/layout/NavOverlay, @/src/components/providers/IntroContext, @/src/components/ui/BrandLogo, @/src/content/site, @/src/lib/cn
+ * @invariants Keep mix-blend-difference backdrop and strict 3-column grid; preserve headerWordmarkRef for IntroContext.
  */
 import { type MouseEvent, useCallback, useState } from "react";
-import Link from "next/link";
 import { EnvelopeSimple } from "@phosphor-icons/react";
 import { useLenis } from "lenis/react";
 import { NavOverlay } from "@/src/components/layout/NavOverlay";
 import { Container } from "@/src/components/primitives/Container";
 import { hasReachedPhase, useIntro } from "@/src/components/providers/IntroContext";
+import { BrandLogo } from "@/src/components/ui/BrandLogo";
 import { SITE_CONTENT } from "@/src/content/site";
 import { cn } from "@/src/lib/cn";
+
+const LENIS_SCROLL_DURATION = 1.35;
+const LENIS_SCROLL_EASING = (t: number) =>
+  Math.min(1, 1.001 - Math.pow(2, -10 * t));
 
 export function Header() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -28,6 +32,19 @@ export function Header() {
     setIsMenuOpen(false);
   }, []);
 
+  const handleLogoClick = useCallback(() => {
+    setIsMenuOpen(false);
+    if (lenis) {
+      lenis.start();
+      lenis.scrollTo(0, {
+        duration: LENIS_SCROLL_DURATION,
+        easing: LENIS_SCROLL_EASING,
+      });
+    } else {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }, [lenis]);
+
   const handleContactClick = useCallback(
     (event: MouseEvent<HTMLAnchorElement>) => {
       setIsMenuOpen(false);
@@ -35,8 +52,8 @@ export function Header() {
         event.preventDefault();
         lenis.start();
         lenis.scrollTo("#contact", {
-          duration: 1.35,
-          easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+          duration: LENIS_SCROLL_DURATION,
+          easing: LENIS_SCROLL_EASING,
         });
       }
     },
@@ -87,20 +104,24 @@ export function Header() {
               </button>
             </div>
 
-            <Link
-              href="/"
+            <button
+              type="button"
+              onClick={handleLogoClick}
+              aria-label={SITE_CONTENT.uiLabels.backToTopLogo}
               className={cn(
-                "justify-self-center focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white focus-visible:ring-offset-4 focus-visible:ring-offset-[#07080A]",
-                isWordmarkVisible ? "opacity-100" : "opacity-0 pointer-events-none"
+                "justify-self-center inline-flex items-center justify-center min-w-11 min-h-11 text-white cursor-pointer transition-opacity duration-300 hover:opacity-75 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white focus-visible:ring-offset-4 focus-visible:ring-offset-[#07080A]",
+                isWordmarkVisible
+                  ? "opacity-100"
+                  : "opacity-0 pointer-events-none"
               )}
             >
               <span
                 ref={headerWordmarkRef}
-                className="inline-block font-light text-lg md:text-xl leading-none text-white tracking-normal transition-opacity duration-300 hover:opacity-75"
+                className="inline-flex items-center justify-center"
               >
-                {SITE_CONTENT.brand}
+                <BrandLogo className="h-8 sm:h-9 w-auto" />
               </span>
-            </Link>
+            </button>
 
             <div
               className={cn(

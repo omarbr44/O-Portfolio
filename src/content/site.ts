@@ -31,6 +31,7 @@ export interface SiteContent {
     readonly openMenu: string;
     readonly closeMenu: string;
     readonly contactTrigger: string;
+    readonly backToTopLogo: string;
   };
 }
 
@@ -73,5 +74,6 @@ export const SITE_CONTENT: SiteContent = {
     openMenu: "فتح قائمة التنقل",
     closeMenu: "إغلاق قائمة التنقل",
     contactTrigger: "الانتقال إلى قسم التواصل",
+    backToTopLogo: "عمر بارجاء — العودة للأعلى",
   },
 };

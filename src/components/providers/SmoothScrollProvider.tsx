@@ -43,8 +43,6 @@ function ScrollTriggerSync({
     };
 
     gsap.ticker.add(update);
-    // Keep GSAP frame cadence locked to Lenis without post-spike catch-up jumps.
-    gsap.ticker.lagSmoothing(0);
     ScrollTrigger.refresh();
 
     return () => {
@@ -57,9 +55,12 @@ function ScrollTriggerSync({
     if (!activeLenis) return;
 
     if (isScrollLocked) {
+      // Preserve GSAP lag smoothing during intro so initial hydration spikes never skip preloader frames.
+      gsap.ticker.lagSmoothing(500, 33);
       activeLenis.stop();
       document.documentElement.style.overflow = "hidden";
     } else {
+      gsap.ticker.lagSmoothing(0);
       document.documentElement.style.overflow = "";
       activeLenis.start();
       activeLenis.resize();
@@ -68,6 +69,7 @@ function ScrollTriggerSync({
 
     return () => {
       document.documentElement.style.overflow = "";
+      gsap.ticker.lagSmoothing(0);
       activeLenis.start();
     };
   }, [lenis, lenisRef, isScrollLocked]);

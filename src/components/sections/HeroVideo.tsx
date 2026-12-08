@@ -147,7 +147,13 @@ export function HeroVideo() {
             loop
             muted
             playsInline
-            preload={tier === "desktop" ? "auto" : "metadata"}
+            preload={
+              !isVideoVisible
+                ? "none"
+                : tier === "desktop"
+                  ? "auto"
+                  : "metadata"
+            }
             onLoadedData={() => setIsVideoReady(true)}
             onCanPlay={() => setIsVideoReady(true)}
             className={cn(

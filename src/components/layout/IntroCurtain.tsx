@@ -2,9 +2,9 @@
 
 /**
  * @module src/components/layout/IntroCurtain
- * @purpose Orchestrates the pure-white cinema preloader with compositor-only BrandLogo part entrance, optical-inversion FLIP ascent, and guaranteed exit safety.
+ * @purpose Orchestrates the pure-white cinema preloader with settled SVG part entrance, optical-inversion FLIP BrandLogo ascent, and guaranteed exit safety.
  * @deps react, lenis/react, @/src/lib/gsap, @/src/components/providers/IntroContext, @/src/components/ui/BrandLogo
- * @invariants SSR-visible on frame 1; never use stroke-dashoffset; never depend on phase in running timeline effects; unlock Lenis and refresh ScrollTrigger on completion.
+ * @invariants SSR-visible on frame 1; never apply force3D to SVG child paths; settle 2 rAF + 120ms before entrance; unlock Lenis and refresh ScrollTrigger on completion.
  */
 import { useEffect, useRef, useState } from "react";
 import { useLenis } from "lenis/react";
@@ -12,9 +12,10 @@ import { useIntro } from "@/src/components/providers/IntroContext";
 import { BrandLogo } from "@/src/components/ui/BrandLogo";
 import { gsap, ScrollTrigger } from "@/src/lib/gsap";
 
-const MIN_HOLD_MS = 550;
-const POSTER_FALLBACK_MS = 1200;
-const HARD_SAFETY_MS = 2200;
+const SETTLE_DELAY_MS = 120;
+const MIN_HOLD_MS = 1050;
+const POSTER_FALLBACK_MS = 1400;
+const HARD_SAFETY_MS = 2400;
 
 export function IntroCurtain() {
   const {
@@ -43,7 +44,7 @@ export function IntroCurtain() {
     lenisRef.current = lenis;
   }, [lenis]);
 
-  // 1. Immediate compositor-only entrance beat (~0.48s) + readiness timers with hard safety ceiling.
+  // 1. Wait 2 animation frames + 120ms settle before animating SVG parts, alongside readiness timers.
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       const frameId = window.requestAnimationFrame(() => {
@@ -56,6 +57,9 @@ export function IntroCurtain() {
     }
 
     let active = true;
+    let rafOneId = 0;
+    let rafTwoId = 0;
+    let settleTimerId = 0;
 
     const minHoldTimer = window.setTimeout(() => {
       if (active) setMinHoldDone(true);
@@ -98,66 +102,46 @@ export function IntroCurtain() {
         '[data-logo-part="dot"]'
       );
 
-      const bars = [hookEl, barMidEl, barLowEl].filter(
+      const parts = [hookEl, barMidEl, barLowEl, dotEl].filter(
         (el): el is SVGElement => el !== null
       );
 
-      if (bars.length > 0) {
-        gsap.set(bars, {
+      if (parts.length > 0) {
+        // Keep SVG child paths out of GPU layer promotion (no force3D) to avoid Firefox SVG thrashing.
+        gsap.set(parts, {
           opacity: 0,
-          x: 10,
-          y: -6,
-          scale: 0.92,
-          transformOrigin: "center center",
-          force3D: true,
-        });
-      }
-      if (dotEl) {
-        gsap.set(dotEl, {
-          opacity: 0,
-          scale: 0,
-          transformOrigin: "center center",
-          force3D: true,
+          y: 10,
         });
       }
       gsap.set(flyingNameEl, { opacity: 1 });
 
-      const entranceTl = gsap.timeline();
-      entranceTlRef.current = entranceTl;
+      rafOneId = window.requestAnimationFrame(() => {
+        if (!active) return;
+        rafTwoId = window.requestAnimationFrame(() => {
+          if (!active) return;
+          settleTimerId = window.setTimeout(() => {
+            if (!active || hasExitedRef.current || parts.length === 0) return;
 
-      if (bars.length > 0) {
-        entranceTl.to(
-          bars,
-          {
-            opacity: 1,
-            x: 0,
-            y: 0,
-            scale: 1,
-            stagger: 0.07,
-            duration: 0.3,
-            ease: "power3.out",
-            force3D: true,
-          },
-          0
-        );
-      }
-      if (dotEl) {
-        entranceTl.to(
-          dotEl,
-          {
-            opacity: 1,
-            scale: 1,
-            duration: 0.24,
-            ease: "back.out(2.2)",
-            force3D: true,
-          },
-          0.22
-        );
-      }
+            const entranceTl = gsap.timeline();
+            entranceTlRef.current = entranceTl;
+
+            entranceTl.to(parts, {
+              opacity: 1,
+              y: 0,
+              duration: 0.58,
+              stagger: 0.08,
+              ease: "power3.out",
+            });
+          }, SETTLE_DELAY_MS);
+        });
+      });
     }
 
     return () => {
       active = false;
+      window.cancelAnimationFrame(rafOneId);
+      window.cancelAnimationFrame(rafTwoId);
+      window.clearTimeout(settleTimerId);
       window.clearTimeout(minHoldTimer);
       window.clearTimeout(posterFallbackTimer);
       window.clearTimeout(safetyTimer);
@@ -173,7 +157,7 @@ export function IntroCurtain() {
     safetyTimedOut ||
     (fontsReady && minHoldDone && (posterReady || posterTimedOut));
 
-  // 2. Optical-inversion FLIP ascent + white curtain exit once ready (never depends on phase).
+  // 2. Smooth power4.inOut FLIP ascent + white curtain lift once ready (never depends on phase).
   useEffect(() => {
     if (!isGateReady || hasExitedRef.current) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -220,10 +204,13 @@ export function IntroCurtain() {
         (startRect.top + startRect.height / 2)
       : -window.innerHeight * 0.42;
 
+    // Promote only HTML wrappers right as the FLIP flight begins.
+    gsap.set([curtainEl, flyingNameEl], { willChange: "transform" });
+
     const exitTl = gsap.timeline();
     exitTlRef.current = exitTl;
 
-    // Beat 1 — Curtain Lift & Logo FLIP Ascent (0.00s -> 1.10s)
+    // Beat 1 — Curtain Lift & Logo FLIP Ascent (0.00s -> 0.98s)
     exitTl
       .call(() => advancePhase("curtain"), undefined, 0)
       .to(
@@ -232,8 +219,8 @@ export function IntroCurtain() {
           x: deltaX,
           y: deltaY,
           scale,
-          duration: 1.1,
-          ease: "expo.inOut",
+          duration: 0.95,
+          ease: "power4.inOut",
           force3D: true,
         },
         0
@@ -242,11 +229,14 @@ export function IntroCurtain() {
         curtainEl,
         {
           yPercent: -100,
-          duration: 1.05,
-          ease: "expo.inOut",
+          duration: 0.95,
+          ease: "power4.inOut",
           force3D: true,
+          onComplete: () => {
+            gsap.set([curtainEl, flyingNameEl], { clearProps: "willChange" });
+          },
         },
-        0.05
+        0.03
       )
       // Beat 2 — Pixel Handoff & Black Cinema Pause
       .call(
@@ -256,7 +246,7 @@ export function IntroCurtain() {
           flyingWrapperEl.style.display = "none";
         },
         undefined,
-        1.1
+        0.98
       )
       // Beat 3 — Interface & Arabic Copy Reveal
       .call(
@@ -264,7 +254,7 @@ export function IntroCurtain() {
           advancePhase("copy");
         },
         undefined,
-        1.22
+        1.1
       )
       // Beat 4 — Alley Video Emerges & Scroll Unlocks
       .call(
@@ -275,7 +265,7 @@ export function IntroCurtain() {
           ScrollTrigger.refresh();
         },
         undefined,
-        1.48
+        1.32
       )
       // Complete
       .call(
@@ -283,7 +273,7 @@ export function IntroCurtain() {
           advancePhase("complete");
         },
         undefined,
-        1.75
+        1.6
       );
   }, [isGateReady, headerWordmarkRef, advancePhase, unlockScroll]);
 
@@ -294,7 +284,7 @@ export function IntroCurtain() {
       <div
         ref={curtainRef}
         aria-hidden="true"
-        className="fixed inset-0 z-[85] bg-white pointer-events-auto will-change-transform flex items-center justify-center"
+        className="fixed inset-0 z-[85] bg-white pointer-events-auto flex items-center justify-center"
       >
         <div className="relative flex flex-col items-center">
           <BrandLogo className="invisible h-16 sm:h-20 w-auto" />
@@ -314,7 +304,7 @@ export function IntroCurtain() {
       >
         <span
           ref={flyingNameRef}
-          className="inline-flex items-center justify-center text-white opacity-0 select-none will-change-transform"
+          className="inline-flex items-center justify-center text-white opacity-0 select-none"
         >
           <BrandLogo className="h-16 sm:h-20 w-auto" />
         </span>

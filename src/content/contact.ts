@@ -22,12 +22,12 @@ export const CONTACT_CONTENT: ContactContent = {
   headline: "عندك مشروع؟",
   whatsappLabel: "تواصل عبر واتساب",
   // Replace with your real international WhatsApp number without '+' or spaces (e.g., "9677XXXXXXXX").
-  whatsappNumber: "967000000000",
+  whatsappNumber: "967772667264",
   whatsappPrefill: "مرحباً عمر، اطّلعت على معرض أعمالك وأود التحدث حول مشروع.",
   emailLabel: "انسخ البريد الإلكتروني",
   emailCopiedLabel: "تم نسخ البريد",
   // Replace with your real contact email address.
-  emailAddress: "hello@omarbarjaa.com",
+  emailAddress: "ibarbo4444@gmail.com",
   copyright: "عمر بارجاء © ٢٠٢٦",
   backToTopLabel: "للأعلى",
 };

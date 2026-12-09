@@ -11,7 +11,7 @@ import {
   GithubLogo,
   type IconProps,
   LinkedinLogo,
-  XLogo,
+  WhatsappLogo,
 } from "@phosphor-icons/react";
 import { SITE_CONTENT, type SocialId } from "@/src/content/site";
 import { cn } from "@/src/lib/cn";
@@ -19,7 +19,7 @@ import { cn } from "@/src/lib/cn";
 const SOCIAL_ICONS: Record<SocialId, ComponentType<IconProps>> = {
   github: GithubLogo,
   linkedin: LinkedinLogo,
-  x: XLogo,
+  whatsapp: WhatsappLogo,
 };
 
 interface SocialRailProps {

@@ -1,3 +1,5 @@
+import { CONTACT_CONTENT } from "@/src/content/contact";
+
 export type NavTarget = "top" | "#work" | "#contact";
 
 export interface NavLink {
@@ -5,7 +7,7 @@ export interface NavLink {
   readonly target: NavTarget;
 }
 
-export type SocialId = "github" | "linkedin" | "x";
+export type SocialId = "github" | "linkedin" | "whatsapp";
 
 export interface SocialLink {
   readonly id: SocialId;
@@ -50,18 +52,20 @@ export const SITE_CONTENT: SiteContent = {
   socials: [
     {
       id: "github",
-      href: "https://github.com/omarbaraja",
+      href: "https://github.com/omarbr44",
       ariaLabel: "حساب عمر بارجاء على GitHub",
     },
     {
       id: "linkedin",
-      href: "https://linkedin.com/in/omarbaraja",
+      href: "https://linkedin.com/in/omar-baraja-259359222",
       ariaLabel: "حساب عمر بارجاء على LinkedIn",
     },
     {
-      id: "x",
-      href: "https://x.com/omarbaraja",
-      ariaLabel: "حساب عمر بارجاء على X",
+      id: "whatsapp",
+      href: `https://wa.me/${CONTACT_CONTENT.whatsappNumber}?text=${encodeURIComponent(
+        CONTACT_CONTENT.whatsappPrefill
+      )}`,
+      ariaLabel: "تواصل مع عمر بارجاء عبر واتساب",
     },
   ],
   hero: {

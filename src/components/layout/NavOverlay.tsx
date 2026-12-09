@@ -20,7 +20,7 @@ import {
   GithubLogo,
   type IconProps,
   LinkedinLogo,
-  XLogo,
+  WhatsappLogo,
 } from "@phosphor-icons/react";
 import { useLenis } from "lenis/react";
 import { CONTACT_CONTENT } from "@/src/content/contact";
@@ -31,7 +31,7 @@ import { gsap } from "@/src/lib/gsap";
 const SOCIAL_ICONS: Record<SocialId, ComponentType<IconProps>> = {
   github: GithubLogo,
   linkedin: LinkedinLogo,
-  x: XLogo,
+  whatsapp: WhatsappLogo,
 };
 
 const CURTAIN_DURATION = 1.05;

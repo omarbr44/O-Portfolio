@@ -2,9 +2,9 @@
 
 /**
  * @module src/components/sections/SelectedWork
- * @purpose Renders Selected Work as a 4-project desktop pinned Macro Iris Bloom stage with a mobile single-stage tap/swipe Macro Iris fallback.
- * @deps react, next/image, next/link, @gsap/react, lenis/react, @/src/components/primitives/Container, @/src/content/projects, @/src/lib/cn, @/src/lib/fonts, @/src/lib/gsap
- * @invariants Never mount aperture video on touch/reduced-motion; keep desktop and mobile state isolated; animate compositor properties only.
+ * @purpose Renders Selected Work as a 4-project desktop pinned Macro Iris Bloom stage with Smoked Ambient Glass hover card and mobile tap/swipe Macro Iris.
+ * @deps react, next/image, next/link, @gsap/react, lenis/react, @/src/components/primitives/Container, @/src/components/sections/ProjectHoverFace, @/src/content/projects, @/src/lib/cn, @/src/lib/fonts, @/src/lib/gsap
+ * @invariants Never mount video in #work cards; keep desktop and mobile state isolated; animate compositor properties only.
  */
 import {
   type PointerEvent,
@@ -19,6 +19,7 @@ import Link from "next/link";
 import { useGSAP } from "@gsap/react";
 import { useLenis } from "lenis/react";
 import { Container } from "@/src/components/primitives/Container";
+import { ProjectHoverFace } from "@/src/components/sections/ProjectHoverFace";
 import { PROJECTS, WORK_SECTION, WORK_UI } from "@/src/content/projects";
 import { cn } from "@/src/lib/cn";
 import { mrDafoe } from "@/src/lib/fonts";
@@ -589,7 +590,6 @@ export function SelectedWork() {
   const cardRef = useRef<HTMLAnchorElement | null>(null);
   const ambientLayerRef = useRef<HTMLDivElement | null>(null);
   const apertureLayerRef = useRef<HTMLDivElement | null>(null);
-  const videoRefs = useRef<(HTMLVideoElement | null)[]>([]);
   const glintWrapRef = useRef<HTMLSpanElement | null>(null);
   const glintBarRef = useRef<HTMLSpanElement | null>(null);
   const apertureRingRef = useRef<HTMLSpanElement | null>(null);
@@ -598,18 +598,12 @@ export function SelectedWork() {
 
   const activeIndexRef = useRef(0);
   const isCardHoveredRef = useRef(false);
-  const hasWarmedVideosRef = useRef(false);
   const hasEnteredWorkRef = useRef(false);
 
   const [activeIndex, setActiveIndex] = useState(0);
   const [canHover, setCanHover] = useState(false);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
-
-  const pauseAllVideos = useCallback(() => {
-    videoRefs.current.forEach((video) => {
-      video?.pause();
-    });
-  }, []);
+  const [isCardHovered, setIsCardHovered] = useState(false);
 
   const killHoverTweens = useCallback(() => {
     const targets = [
@@ -618,7 +612,6 @@ export function SelectedWork() {
       apertureRingRef.current,
       signatureWrapRef.current,
       ambientLayerRef.current,
-      ...videoRefs.current,
       ...stageHoverRefs.current,
     ].filter(Boolean);
 
@@ -627,17 +620,125 @@ export function SelectedWork() {
     }
   }, []);
 
+  const openHoverIris = useCallback(() => {
+    const card = cardRef.current;
+    if (!card) return;
+
+    killHoverTweens();
+
+    const rect = card.getBoundingClientRect();
+    const openRadius = Math.ceil(Math.hypot(rect.width, rect.height)) + 24;
+    const currentIdx = activeIndexRef.current;
+    const activeStageHover = stageHoverRefs.current[currentIdx];
+
+    if (apertureLayerRef.current) {
+      gsap.to(apertureLayerRef.current, {
+        clipPath: `circle(${openRadius}px at 28px 28px)`,
+        duration: 0.65,
+        ease: "power3.out",
+      });
+    }
+
+    const ringTargets = [apertureRingRef.current, glintWrapRef.current].filter(
+      Boolean
+    );
+    if (ringTargets.length > 0) {
+      gsap.to(ringTargets, {
+        scale: 1.6,
+        opacity: 0,
+        duration: 0.3,
+        ease: "power2.out",
+      });
+    }
+
+    if (signatureWrapRef.current) {
+      gsap.to(signatureWrapRef.current, {
+        opacity: 0,
+        scale: 0.94,
+        duration: 0.28,
+        ease: "power2.out",
+      });
+    }
+
+    if (ambientLayerRef.current) {
+      gsap.to(ambientLayerRef.current, {
+        opacity: 0,
+        duration: 0.28,
+        ease: "power2.out",
+      });
+    }
+
+    if (activeStageHover) {
+      gsap.to(activeStageHover, {
+        scale: 1.03,
+        duration: 0.7,
+        ease: "power3.out",
+      });
+    }
+  }, [killHoverTweens]);
+
+  const closeHoverIris = useCallback(() => {
+    killHoverTweens();
+
+    if (apertureLayerRef.current) {
+      gsap.to(apertureLayerRef.current, {
+        clipPath: RESTING_APERTURE_CLIP,
+        duration: 0.5,
+        ease: "power3.inOut",
+      });
+    }
+
+    const ringTargets = [apertureRingRef.current, glintWrapRef.current].filter(
+      Boolean
+    );
+    if (ringTargets.length > 0) {
+      gsap.to(ringTargets, {
+        scale: 1,
+        opacity: 1,
+        duration: 0.32,
+        delay: 0.22,
+        ease: "power2.out",
+      });
+    }
+
+    if (signatureWrapRef.current) {
+      gsap.to(signatureWrapRef.current, {
+        opacity: 1,
+        scale: 1,
+        duration: 0.36,
+        delay: 0.14,
+        ease: "power2.out",
+      });
+    }
+
+    if (ambientLayerRef.current) {
+      gsap.to(ambientLayerRef.current, {
+        opacity: 1,
+        duration: 0.36,
+        delay: 0.14,
+        ease: "power2.out",
+      });
+    }
+
+    stageHoverRefs.current.forEach((hoverEl) => {
+      if (hoverEl) {
+        gsap.to(hoverEl, {
+          scale: 1,
+          duration: 0.6,
+          ease: "power3.out",
+        });
+      }
+    });
+  }, [killHoverTweens]);
+
   const closeIrisImmediate = useCallback(() => {
     isCardHoveredRef.current = false;
+    setIsCardHovered(false);
     killHoverTweens();
-    pauseAllVideos();
 
     if (apertureLayerRef.current) {
       gsap.set(apertureLayerRef.current, { clipPath: RESTING_APERTURE_CLIP });
     }
-    videoRefs.current.forEach((video) => {
-      if (video) gsap.set(video, { scale: 1.12 });
-    });
     const ringTargets = [apertureRingRef.current, glintWrapRef.current].filter(
       Boolean
     );
@@ -653,7 +754,7 @@ export function SelectedWork() {
     stageHoverRefs.current.forEach((hoverEl) => {
       if (hoverEl) gsap.set(hoverEl, { scale: 1 });
     });
-  }, [killHoverTweens, pauseAllVideos]);
+  }, [killHoverTweens]);
 
   const runSignatureInkWrite = useCallback(() => {
     const sigReveal = signatureRevealRef.current;
@@ -698,25 +799,10 @@ export function SelectedWork() {
   }, []);
 
   useEffect(() => {
-    if (!canHover) return;
-
-    videoRefs.current.forEach((video) => {
-      if (video) gsap.set(video, { scale: 1.12 });
-    });
-
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === "hidden") {
-        pauseAllVideos();
-      }
-    };
-
-    document.addEventListener("visibilitychange", handleVisibilityChange);
     return () => {
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
       killHoverTweens();
-      pauseAllVideos();
     };
-  }, [canHover, killHoverTweens, pauseAllVideos]);
+  }, [killHoverTweens]);
 
   useGSAP(
     () => {
@@ -952,161 +1038,20 @@ export function SelectedWork() {
     { scope: desktopPinRef, dependencies: [canHover] }
   );
 
-  const handleStageFramePointerEnter = (event: PointerEvent<HTMLDivElement>) => {
-    if (!canHover || event.pointerType === "touch" || hasWarmedVideosRef.current) {
-      return;
-    }
-
-    hasWarmedVideosRef.current = true;
-    videoRefs.current.forEach((video) => {
-      if (video && video.preload !== "auto") {
-        video.preload = "auto";
-      }
-    });
-  };
-
   const handleCardPointerEnter = (event: PointerEvent<HTMLAnchorElement>) => {
     if (!canHover || event.pointerType === "touch") return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
-    const card = cardRef.current;
-    if (!card) return;
-
     isCardHoveredRef.current = true;
-    killHoverTweens();
-
-    const rect = card.getBoundingClientRect();
-    const openRadius = Math.ceil(Math.hypot(rect.width, rect.height)) + 24;
-    const currentIdx = activeIndexRef.current;
-    const activeVideo = videoRefs.current[currentIdx];
-    const activeStageHover = stageHoverRefs.current[currentIdx];
-
-    if (activeVideo) {
-      activeVideo.preload = "auto";
-      activeVideo.play().catch(() => {});
-      gsap.to(activeVideo, {
-        scale: 1,
-        duration: 0.65,
-        ease: "power3.out",
-      });
-    }
-
-    if (apertureLayerRef.current) {
-      gsap.to(apertureLayerRef.current, {
-        clipPath: `circle(${openRadius}px at 28px 28px)`,
-        duration: 0.65,
-        ease: "power3.out",
-      });
-    }
-
-    const ringTargets = [apertureRingRef.current, glintWrapRef.current].filter(
-      Boolean
-    );
-    if (ringTargets.length > 0) {
-      gsap.to(ringTargets, {
-        scale: 1.6,
-        opacity: 0,
-        duration: 0.3,
-        ease: "power2.out",
-      });
-    }
-
-    if (signatureWrapRef.current) {
-      gsap.to(signatureWrapRef.current, {
-        opacity: 0,
-        scale: 0.94,
-        duration: 0.28,
-        ease: "power2.out",
-      });
-    }
-
-    if (ambientLayerRef.current) {
-      gsap.to(ambientLayerRef.current, {
-        opacity: 0,
-        duration: 0.28,
-        ease: "power2.out",
-      });
-    }
-
-    if (activeStageHover) {
-      gsap.to(activeStageHover, {
-        scale: 1.03,
-        duration: 0.7,
-        ease: "power3.out",
-      });
-    }
+    setIsCardHovered(true);
+    openHoverIris();
   };
 
   const handleCardPointerLeave = (event: PointerEvent<HTMLAnchorElement>) => {
     if (!canHover || event.pointerType === "touch") return;
-
+    setIsCardHovered(false);
     isCardHoveredRef.current = false;
-    killHoverTweens();
-
-    if (apertureLayerRef.current) {
-      gsap.to(apertureLayerRef.current, {
-        clipPath: RESTING_APERTURE_CLIP,
-        duration: 0.5,
-        ease: "power3.inOut",
-      });
-    }
-
-    const currentIdx = activeIndexRef.current;
-    const activeVideo = videoRefs.current[currentIdx];
-    if (activeVideo) {
-      gsap.to(activeVideo, {
-        scale: 1.12,
-        duration: 0.5,
-        ease: "power3.inOut",
-        onComplete: () => {
-          pauseAllVideos();
-        },
-      });
-    } else {
-      pauseAllVideos();
-    }
-
-    const ringTargets = [apertureRingRef.current, glintWrapRef.current].filter(
-      Boolean
-    );
-    if (ringTargets.length > 0) {
-      gsap.to(ringTargets, {
-        scale: 1,
-        opacity: 1,
-        duration: 0.32,
-        delay: 0.22,
-        ease: "power2.out",
-      });
-    }
-
-    if (signatureWrapRef.current) {
-      gsap.to(signatureWrapRef.current, {
-        opacity: 1,
-        scale: 1,
-        duration: 0.36,
-        delay: 0.14,
-        ease: "power2.out",
-      });
-    }
-
-    if (ambientLayerRef.current) {
-      gsap.to(ambientLayerRef.current, {
-        opacity: 1,
-        duration: 0.36,
-        delay: 0.14,
-        ease: "power2.out",
-      });
-    }
-
-    stageHoverRefs.current.forEach((hoverEl) => {
-      if (hoverEl) {
-        gsap.to(hoverEl, {
-          scale: 1,
-          duration: 0.6,
-          ease: "power3.out",
-        });
-      }
-    });
+    closeHoverIris();
   };
 
   const handleChapterClick = (idx: number) => {
@@ -1140,16 +1085,15 @@ export function SelectedWork() {
 
       <MobileStageIris prefersReducedMotion={prefersReducedMotion} />
 
-      {!prefersReducedMotion && (
-        <div
-          ref={desktopPinRef}
-          className="hidden md:block h-screen w-full p-3 md:p-4 bg-[#07080A]"
-        >
+        {!prefersReducedMotion && (
           <div
-            ref={stageFrameRef}
-            onPointerEnter={handleStageFramePointerEnter}
-            className="relative h-full w-full overflow-hidden rounded-[24px] bg-[#07080A]"
+            ref={desktopPinRef}
+            className="hidden md:block h-screen w-full p-3 md:p-4 bg-[#07080A]"
           >
+            <div
+              ref={stageFrameRef}
+              className="relative h-full w-full overflow-hidden rounded-[24px] bg-[#07080A]"
+            >
             {PROJECTS.map((project, idx) => (
               <div
                 key={project.index}
@@ -1324,46 +1268,12 @@ export function SelectedWork() {
                     <div
                       ref={apertureLayerRef}
                       style={{ clipPath: RESTING_APERTURE_CLIP }}
-                      className="pointer-events-none absolute inset-0 z-20 overflow-hidden rounded-xl will-change-[clip-path]"
+                      className="pointer-events-none absolute inset-0 z-20 overflow-hidden rounded-xl"
                     >
-                      {PROJECTS.map((project, idx) =>
-                        project.previewVideo ? (
-                          <video
-                            key={project.index}
-                            ref={(el) => {
-                              videoRefs.current[idx] = el;
-                            }}
-                            muted
-                            loop
-                            playsInline
-                            preload={project.previewPoster ? "none" : "metadata"}
-                            poster={project.previewPoster}
-                            aria-hidden="true"
-                            onLoadedMetadata={(event) => {
-                              if (!project.previewPoster) {
-                                event.currentTarget.currentTime = 0.1;
-                              }
-                            }}
-                            className={cn(
-                              "absolute inset-0 h-full w-full object-cover will-change-transform transition-opacity duration-200",
-                              activeIndex === idx
-                                ? "opacity-100"
-                                : "opacity-0 pointer-events-none"
-                            )}
-                          >
-                            {project.previewVideo.webm && (
-                              <source
-                                src={project.previewVideo.webm}
-                                type="video/webm"
-                              />
-                            )}
-                            <source
-                              src={project.previewVideo.mp4}
-                              type="video/mp4"
-                            />
-                          </video>
-                        ) : null
-                      )}
+                      <ProjectHoverFace
+                        project={activeProject}
+                        isVisible={isCardHovered}
+                      />
                     </div>
 
                     {/* Physical top/left offsets align the 28px glint & ring to clip-path center (28px, 28px). */}

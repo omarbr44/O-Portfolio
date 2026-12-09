@@ -440,6 +440,7 @@ function MobileStageIris({
                 alt=""
                 fill
                 sizes="100vw"
+                unoptimized
                 priority={idx === 0}
                 className="object-cover"
               />
@@ -1121,6 +1122,7 @@ export function SelectedWork() {
                       alt=""
                       fill
                       sizes="100vw"
+                      unoptimized
                       priority={idx === 0}
                       className="object-cover"
                     />

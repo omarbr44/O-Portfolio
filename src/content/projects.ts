@@ -48,7 +48,7 @@ export const PROJECTS: readonly ProjectItem[] = [
     accentColor: "#F43F75",
     hoverAccentColor: "#E5E7EB",
     href: "#work",
-    stageImage: "/projects/project1.jpeg",
+    stageImage: "/projects/project1.webp",
   },
   {
     index: "٠٢",
@@ -64,7 +64,7 @@ export const PROJECTS: readonly ProjectItem[] = [
     accentColor: "#FF5A36",
     hoverAccentColor: "#D4AF37",
     href: "#work",
-    stageImage: "/projects/project2.jpeg",
+    stageImage: "/projects/project2.webp",
   },
   {
     index: "٠٣",
@@ -80,7 +80,7 @@ export const PROJECTS: readonly ProjectItem[] = [
     accentColor: "#2DD4BF",
     hoverAccentColor: "#60A5FA",
     href: "#work",
-    stageImage: "/projects/project3.jpeg",
+    stageImage: "/projects/project3.webp",
   },
   {
     index: "٠٤",
@@ -96,6 +96,6 @@ export const PROJECTS: readonly ProjectItem[] = [
     accentColor: "#A78BFA",
     hoverAccentColor: "#C084FC",
     href: "#work",
-    stageImage: "/projects/project4.jpeg",
+    stageImage: "/projects/project4.webp",
   },
 ];

@@ -69,6 +69,7 @@ export function ProjectHoverFace({ project, isVisible }: ProjectHoverFaceProps) 
         alt=""
         fill
         sizes="320px"
+        unoptimized
         className="pointer-events-none select-none object-cover scale-110 blur-2xl opacity-[0.20]"
       />
       <div

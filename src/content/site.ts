@@ -65,9 +65,9 @@ export const SITE_CONTENT: SiteContent = {
     },
   ],
   hero: {
-    eyebrow: "هندسة وتطوير الواجهات",
-    headlineLines: ["واجهات رقمية", "بصياغة استثنائية"],
-    ctaLabel: "استكشف الأعمال المختارة",
+    eyebrow: "عمر بارجاء",
+    headlineLines: ["مصمم ومطوّر", "واجهات وتطبيقات"],
+    ctaLabel: "نماذج من أعمالي",
     ctaHref: "#work",
   },
   uiLabels: {

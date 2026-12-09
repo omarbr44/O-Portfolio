@@ -22,8 +22,8 @@ export interface ProjectItem {
 }
 
 export const WORK_SECTION = {
-  heading: "الأعمال المختارة",
-  range: "٠١ — ٠٤",
+  heading: "اعمالي",
+  range: "",
 } as const;
 
 export const WORK_UI = {
@@ -70,7 +70,7 @@ export const PROJECTS: readonly ProjectItem[] = [
     index: "٠٣",
     number: "03",
     title: "نظام نقاط البيع",
-    signature: "Retail OS",
+    signature: "Dimensions",
     category: "موقع تعريفي",
     year: "2025",
     role: "تطوير واجهات أمامية",
@@ -86,7 +86,7 @@ export const PROJECTS: readonly ProjectItem[] = [
     index: "٠٤",
     number: "04",
     title: "إدارة الأصول",
-    signature: "Asset Flow",
+    signature: "Phedora",
     category: "استوديو إبداعي",
     year: "2025",
     role: "تطوير واجهات أمامية",

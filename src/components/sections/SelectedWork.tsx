@@ -3,7 +3,7 @@
 /**
  * @module src/components/sections/SelectedWork
  * @purpose Renders Selected Work as a 4-project desktop pinned Macro Iris Bloom stage with Smoked Ambient Glass hover card and mobile tap/swipe Macro Iris.
- * @deps react, next/image, next/link, @gsap/react, lenis/react, @/src/components/primitives/Container, @/src/components/sections/ProjectHoverFace, @/src/content/projects, @/src/lib/cn, @/src/lib/fonts, @/src/lib/gsap
+ * @deps react, next/image, next/link, @gsap/react, lenis/react, @/src/components/sections/ProjectHoverFace, @/src/content/projects, @/src/lib/cn, @/src/lib/fonts, @/src/lib/gsap
  * @invariants Never mount video in #work cards; keep desktop and mobile state isolated; animate compositor properties only.
  */
 import {
@@ -18,7 +18,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { useGSAP } from "@gsap/react";
 import { useLenis } from "lenis/react";
-import { Container } from "@/src/components/primitives/Container";
 import { ProjectHoverFace } from "@/src/components/sections/ProjectHoverFace";
 import { PROJECTS, WORK_SECTION, WORK_UI } from "@/src/content/projects";
 import { cn } from "@/src/lib/cn";
@@ -407,7 +406,7 @@ function MobileStageIris({
   return (
     <div
       className={cn(
-        "w-full bg-[#07080A] pt-14 pb-5 px-3",
+        "w-full bg-[#07080A] pt-4 pb-5 px-3",
         prefersReducedMotion ? "block" : "md:hidden"
       )}
     >
@@ -1073,17 +1072,8 @@ export function SelectedWork() {
     <section
       id="work"
       aria-label={WORK_SECTION.heading}
-      className="relative z-10 isolate bg-[#07080A] pt-24 md:pt-28 pb-10 md:pb-16"
+      className="relative z-10 isolate bg-[#07080A] pt-2 md:pt-0 pb-10 md:pb-16"
     >
-      <Container className="pb-6 flex items-center justify-between">
-        <h2 className="text-xs font-light tracking-normal text-white/55">
-          {WORK_SECTION.heading}
-        </h2>
-        <span className="text-xs font-light tracking-normal text-white/40">
-          {WORK_SECTION.range}
-        </span>
-      </Container>
-
       <MobileStageIris prefersReducedMotion={prefersReducedMotion} />
 
         {!prefersReducedMotion && (

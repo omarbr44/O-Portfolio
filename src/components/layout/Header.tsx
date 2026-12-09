@@ -135,9 +135,9 @@ export function Header() {
                 href="#contact"
                 onClick={handleContactClick}
                 aria-label={SITE_CONTENT.uiLabels.contactTrigger}
-                className="min-w-11 min-h-11 inline-flex items-center justify-end text-white transition-opacity duration-300 hover:opacity-75 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#07080A]"
+                className="min-w-11 min-h-11 inline-flex items-center justify-end text-white/70 hover:text-white hover:-translate-y-0.5 transition-[color,transform] duration-300 motion-reduce:transition-colors motion-reduce:hover:translate-y-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#07080A]"
               >
-                <EnvelopeSimple size={22} weight="bold" aria-hidden="true" />
+                <EnvelopeSimple size={20} weight="fill" aria-hidden="true" />
               </a>
             </div>
           </div>

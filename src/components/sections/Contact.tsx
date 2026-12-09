@@ -179,16 +179,16 @@ export function Contact() {
 
         {/* Centerpiece — Monumental Headline & 2 Concentric Dock Buttons */}
         <div className="relative z-10 flex w-full max-w-4xl flex-col items-center text-center">
-          <div className="overflow-hidden pt-2 pb-4 sm:py-3">
+          <div className="overflow-hidden">
             <h2
               ref={headlineRef}
-              className="text-[clamp(2.75rem,9.5vw,6.75rem)] font-bold leading-[1.22] sm:leading-[1.12] tracking-normal text-[#F5F3EE]"
+              className="pt-2 pb-4 sm:pt-3 sm:pb-5 text-[clamp(2.75rem,9.5vw,6.75rem)] font-bold leading-[1.28] tracking-normal text-[#F5F3EE]"
             >
               {CONTACT_CONTENT.headline}
             </h2>
           </div>
 
-          <div className="mt-10 sm:mt-12 flex w-full max-w-[300px] sm:max-w-none flex-col sm:flex-row items-center justify-center gap-3.5 sm:gap-4">
+          <div className="mt-6 sm:mt-8 flex w-full max-w-[300px] sm:max-w-none flex-col sm:flex-row items-center justify-center gap-3.5 sm:gap-4">
             {/* Button 1 — Primary WhatsApp */}
             <div ref={whatsappWrapRef} className="w-full sm:w-auto">
               <a

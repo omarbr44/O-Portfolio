@@ -3,13 +3,12 @@
 /**
  * @module src/components/sections/ProjectHoverFace
  * @purpose Renders the Smoked Ambient Glass diagonal RTL back face inside #work project cards.
- * @deps react, next/image, @gsap/react, @phosphor-icons/react, @/src/content/projects, @/src/lib/gsap
+ * @deps react, next/image, @gsap/react, @/src/content/projects, @/src/lib/gsap
  * @invariants Never animate backdrop-filter or add will-change layers; keep exact 3-element layout; apply 45ms GSAP text stagger on reveal.
  */
 import { useRef } from "react";
 import Image from "next/image";
 import { useGSAP } from "@gsap/react";
-import { ArrowUpRight } from "@phosphor-icons/react";
 import { type ProjectItem } from "@/src/content/projects";
 import { gsap } from "@/src/lib/gsap";
 
@@ -84,10 +83,7 @@ export function ProjectHoverFace({ project, isVisible }: ProjectHoverFaceProps) 
             data-hover-stagger
             className="text-xs text-white/45 tracking-normal"
           >
-            <span
-              dir="ltr"
-              className="font-mono tracking-wide tabular-nums"
-            >
+            <span dir="ltr" className="font-mono tracking-wide tabular-nums">
               {project.number}
             </span>{" "}
             / {project.category}
@@ -101,17 +97,28 @@ export function ProjectHoverFace({ project, isVisible }: ProjectHoverFaceProps) 
           </p>
         </div>
 
-        {/* Bottom-Left Directional Action */}
+        {/* Bottom-Left Directional Action (symmetric 4.5..11.5 bounds centered at 8,8; no group-hover shift so icon stays dead-center) */}
         <span
           data-hover-stagger
           aria-hidden="true"
-          className="self-end inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/15 text-white/75 transition-colors duration-300 group-hover:border-white/35 group-hover:text-white"
+          className="self-end inline-flex w-10 h-10 shrink-0 items-center justify-center leading-none rounded-full border border-white/15 text-white/75 transition-colors duration-300 group-hover:border-white/35 group-hover:text-white"
         >
-          <ArrowUpRight
-            size={14}
-            weight="bold"
-            className="transition-transform duration-300 group-hover:translate-x-[-2px] group-hover:translate-y-[-2px]"
-          />
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 16 16"
+            fill="none"
+            aria-hidden="true"
+            className="block"
+          >
+            <path
+              d="M4.5 11.5L11.5 4.5M5.5 4.5H11.5V10.5"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
         </span>
       </div>
     </div>

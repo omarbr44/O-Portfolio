@@ -6,6 +6,7 @@ import { SmoothScrollProvider } from "@/src/components/providers/SmoothScrollPro
 import { SITE_CONTENT } from "@/src/content/site";
 import { readexPro } from "@/src/lib/fonts";
 import "./globals.css";
+import { MicrosoftClarity } from "@/src/components/analysis/MicrosoftClarity";
 
 export const metadata: Metadata = {
   title: SITE_CONTENT.metadata.title,
@@ -22,6 +23,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <MotionProvider>{children}</MotionProvider>
           </SmoothScrollProvider>
         </IntroProvider>
+        <MicrosoftClarity />
       </body>
     </html>
   );

@@ -2,19 +2,11 @@
 
 /**
  * @module src/components/ShowreelSection
- * @purpose Renders the #showreel section between #work and #contact with a Retina-aligned global mystery particle coalesce, RTL wind-sweep disperse, and press-and-hold 0.25x slow-motion 3D reel.
- * @deps react, lenis/react, @/src/content/showreel, @/src/lib/cn, @/src/lib/gsap
- * @invariants Never split Arabic characters in the DOM; resolve font metrics from hidden Readex Pro <h2>; use logical RTL utilities except physical coordinates required by cursor/canvas positioning; clean up GSAP via gsap.context().
+ * @purpose Renders the #showreel section between #work and #contact with a Retina-aligned global mystery particle coalesce, RTL wind-sweep disperse, and a pure UI-free 3D reel loop.
+ * @deps react, @/src/content/showreel, @/src/lib/cn, @/src/lib/gsap
+ * @invariants Never split Arabic characters in the DOM; resolve font metrics from hidden Readex Pro <h2>; use logical RTL utilities except physical coordinates required by canvas positioning; clean up GSAP via gsap.context().
  */
-import {
-  type PointerEvent as ReactPointerEvent,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
-import { ArrowDownLeft } from "@phosphor-icons/react";
-import { useLenis } from "lenis/react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { SHOWREEL_CONTENT } from "@/src/content/showreel";
 import { cn } from "@/src/lib/cn";
 import { gsap, ScrollTrigger } from "@/src/lib/gsap";
@@ -154,16 +146,12 @@ function buildTextBitmapAndParticles(
 }
 
 export function ShowreelSection() {
-  const lenis = useLenis();
   const sectionRef = useRef<HTMLElement | null>(null);
-  const bridgeRef = useRef<HTMLElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const measureRef = useRef<HTMLHeadingElement | null>(null);
   const videoStageRef = useRef<HTMLDivElement | null>(null);
-  const videoScaleRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const cursorPillRef = useRef<HTMLDivElement | null>(null);
 
   const textCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const maskedTextCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -171,31 +159,22 @@ export function ShowreelSection() {
   const boundsRef = useRef<TextMetricsBounds>({ minX: 0, maxX: 0 });
   const progressRef = useRef(0);
   const hasPlayedOnceRef = useRef(false);
-  const rateTweenRef = useRef<gsap.core.Tween | null>(null);
 
   const [isMobileViewport, setIsMobileViewport] = useState<boolean | null>(null);
-  const [isFinePointer, setIsFinePointer] = useState(false);
-  const [isHolding, setIsHolding] = useState(false);
-  const [hasUsedHold, setHasUsedHold] = useState(false);
-  const [isCursorInside, setIsCursorInside] = useState(false);
 
-  // Detect mobile vs desktop & pointer capability cleanly on client.
+  // Detect mobile vs desktop cleanly on client.
   useEffect(() => {
     const mobileQuery = window.matchMedia("(max-width: 768px)");
-    const pointerQuery = window.matchMedia("(pointer: fine)");
 
     const syncMedia = () => {
       setIsMobileViewport(mobileQuery.matches);
-      setIsFinePointer(pointerQuery.matches);
     };
 
     syncMedia();
     mobileQuery.addEventListener("change", syncMedia);
-    pointerQuery.addEventListener("change", syncMedia);
 
     return () => {
       mobileQuery.removeEventListener("change", syncMedia);
-      pointerQuery.removeEventListener("change", syncMedia);
     };
   }, []);
 
@@ -396,8 +375,7 @@ export function ShowreelSection() {
     const stage = stageRef.current;
     const measureEl = measureRef.current;
     const videoStage = videoStageRef.current;
-    const bridgeEl = bridgeRef.current;
-    if (!section || !stage || !measureEl || !videoStage || !bridgeEl) {
+    if (!section || !stage || !measureEl || !videoStage) {
       return;
     }
 
@@ -408,7 +386,6 @@ export function ShowreelSection() {
     const ctx = gsap.context(() => {
       if (reducedMotion) {
         gsap.set(measureEl, { opacity: 1 });
-        gsap.set(bridgeEl, { opacity: 0 });
         gsap.set(videoStage, {
           opacity: 0,
           scale: 1,
@@ -433,14 +410,15 @@ export function ShowreelSection() {
           },
         });
 
-        tl.to(measureEl, { opacity: 0, duration: 0.3 }, 0.35)
-          .to(videoStage, { opacity: 1, duration: 0.4 }, 0.5)
-          .to(bridgeEl, { opacity: 1, duration: 0.3 }, 0.55);
+        tl.to(measureEl, { opacity: 0, duration: 0.3 }, 0.35).to(
+          videoStage,
+          { opacity: 1, duration: 0.4 },
+          0.5
+        );
         return;
       }
 
       gsap.set(measureEl, { opacity: 0 });
-      gsap.set(bridgeEl, { opacity: 0 });
       gsap.set(videoStage, {
         opacity: 0,
         scale: 0.92,
@@ -473,7 +451,7 @@ export function ShowreelSection() {
         },
       });
 
-      // 0.60 - 1.00: Overlapping Reel Bloom + 0.65 - 0.90: Bottom bridge CTA reveal
+      // 0.60 - 1.00: Overlapping Reel Bloom
       tl.fromTo(
         videoStage,
         {
@@ -491,15 +469,6 @@ export function ShowreelSection() {
           ease: "power2.out",
         },
         0.60
-      ).fromTo(
-        bridgeEl,
-        { opacity: 0 },
-        {
-          opacity: 1,
-          duration: 0.25,
-          ease: "power2.out",
-        },
-        0.65
       );
     }, sectionRef);
 
@@ -539,89 +508,12 @@ export function ShowreelSection() {
     };
   }, [isMobileViewport]);
 
-  // Press-and-hold 0.25x slow-motion handlers.
-  const startSlowMo = useCallback(() => {
-    const video = videoRef.current;
-    const scaleWrap = videoScaleRef.current;
-    if (!video || !scaleWrap) return;
-
-    setIsHolding(true);
-    setHasUsedHold(true);
-
-    const clarityWindow = window as Window & {
-      clarity?: (command: string, eventName: string) => void;
-    };
-    clarityWindow.clarity?.("event", "reel_slowmo_hold");
-
-    rateTweenRef.current?.kill();
-    rateTweenRef.current = gsap.to(video, {
-      playbackRate: 0.25,
-      duration: 0.35,
-      ease: "power2.out",
-      overwrite: true,
-    });
-
-    gsap.to(scaleWrap, {
-      scale: 1.03,
-      duration: 0.35,
-      ease: "power2.out",
-      overwrite: true,
-    });
-  }, []);
-
-  const stopSlowMo = useCallback(() => {
-    const video = videoRef.current;
-    const scaleWrap = videoScaleRef.current;
-    setIsHolding(false);
-    if (!video || !scaleWrap) return;
-
-    rateTweenRef.current?.kill();
-    rateTweenRef.current = gsap.to(video, {
-      playbackRate: 1.0,
-      duration: 0.35,
-      ease: "power2.out",
-      overwrite: true,
-    });
-
-    gsap.to(scaleWrap, {
-      scale: 1,
-      duration: 0.35,
-      ease: "power2.out",
-      overwrite: true,
-    });
-  }, []);
-
-  const handleVideoPointerMove = useCallback(
-    (e: ReactPointerEvent<HTMLDivElement>) => {
-      if (!isFinePointer || !cursorPillRef.current || !videoStageRef.current) {
-        return;
-      }
-      const rect = videoStageRef.current.getBoundingClientRect();
-      const x = e.clientX - rect.left;
-      const y = e.clientY - rect.top;
-      cursorPillRef.current.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -135%)`;
-      setIsCursorInside(true);
-    },
-    [isFinePointer]
-  );
-
-  const handleBridgeClick = () => {
-    if (lenis) {
-      lenis.scrollTo("#contact", {
-        duration: 1.35,
-        easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-      });
-      return;
-    }
-    document.getElementById("contact")?.scrollIntoView({ behavior: "smooth" });
-  };
-
   return (
     <section
       id="showreel"
       ref={sectionRef}
       dir="rtl"
-      aria-label={SHOWREEL_CONTENT.sectionAriaLabel}
+      aria-label={SHOWREEL_CONTENT.phrase}
       className="relative z-10 h-[100svh] w-full overflow-hidden bg-[#07080A] text-[#F3F4F6]"
     >
       {/* Particle Canvas + Hidden Font-Measure <h2> */}
@@ -644,146 +536,47 @@ export function ShowreelSection() {
         </h2>
       </div>
 
-      {/* Unified Stage: Mobile (2:3 centered + CTA below) / Desktop (#work exact p-3 md:p-4 inset frame + bottom-center CTA) */}
+      {/* Unified Pure Stage: Mobile (2:3 centered) / Desktop (#work exact p-3 md:p-4 inset frame) */}
       <div
         className={cn(
-          "absolute inset-0 z-20 flex flex-col items-center justify-center",
-          isMobileViewport ? "p-3 pt-20 pb-6 gap-4" : "p-3 md:p-4"
+          "pointer-events-none absolute inset-0 z-20 flex items-center justify-center",
+          isMobileViewport ? "p-3 pt-16 pb-6" : "p-3 md:p-4"
         )}
       >
         <div
           ref={videoStageRef}
-          onPointerDown={startSlowMo}
-          onPointerUp={stopSlowMo}
-          onPointerLeave={() => {
-            setIsCursorInside(false);
-            stopSlowMo();
-          }}
-          onPointerCancel={stopSlowMo}
-          onPointerMove={handleVideoPointerMove}
-          onContextMenu={(e) => e.preventDefault()}
-          style={{ touchAction: "pan-y" }}
           className={cn(
             "relative overflow-hidden bg-[#07080A] border border-white/10 shadow-2xl select-none",
-            isFinePointer ? "cursor-none" : "cursor-pointer",
             isMobileViewport
               ? "w-full max-w-[440px] max-h-[72svh] aspect-[2/3] rounded-2xl"
               : "w-full h-full rounded-[24px]"
           )}
         >
-          <div ref={videoScaleRef} className="h-full w-full">
-            {isMobileViewport !== null && (
-              <video
-                ref={videoRef}
-                aria-label={SHOWREEL_CONTENT.videoAriaLabel}
-                className="h-full w-full object-cover object-center"
-                preload="none"
-                muted
-                loop
-                playsInline
-                poster="/videos/reel-poster.jpg"
-              >
-                {isMobileViewport ? (
-                  <>
-                    <source src="/videos/reel-mobile.webm" type="video/webm" />
-                    <source src="/videos/reel-mobile.mp4" type="video/mp4" />
-                  </>
-                ) : (
-                  <>
-                    <source src="/videos/reel-desktop.webm" type="video/webm" />
-                    <source src="/videos/reel-desktop.mp4" type="video/mp4" />
-                  </>
-                )}
-              </video>
-            )}
-          </div>
-
-          {/* Desktop floating cursor pill (pointer: fine) — hidden until pointermove */}
-          {isFinePointer && (
-            <div
-              ref={cursorPillRef}
-              aria-hidden="true"
-              className={cn(
-                "pointer-events-none absolute top-0 left-0 z-30 flex items-center gap-2 rounded-full border border-white/15 bg-[#07080A]/75 px-3.5 py-1.5 text-xs font-medium text-[#F3F4F6] backdrop-blur-md transition-opacity duration-200",
-                isCursorInside ? "opacity-100" : "opacity-0"
+          {isMobileViewport !== null && (
+            <video
+              ref={videoRef}
+              aria-label={SHOWREEL_CONTENT.phrase}
+              className="h-full w-full object-cover object-center"
+              preload="none"
+              muted
+              loop
+              playsInline
+              poster="/videos/reel-poster.jpg"
+            >
+              {isMobileViewport ? (
+                <>
+                  <source src="/videos/reel-mobile.webm" type="video/webm" />
+                  <source src="/videos/reel-mobile.mp4" type="video/mp4" />
+                </>
+              ) : (
+                <>
+                  <source src="/videos/reel-desktop.webm" type="video/webm" />
+                  <source src="/videos/reel-desktop.mp4" type="video/mp4" />
+                </>
               )}
-            >
-              <span
-                className={cn(
-                  "h-1.5 w-1.5 rounded-full transition-colors duration-200",
-                  isHolding ? "bg-[#C084FC]" : "bg-white/60"
-                )}
-              />
-              <span dir={isHolding ? "ltr" : "rtl"}>
-                {isHolding
-                  ? SHOWREEL_CONTENT.slowMoLabel
-                  : SHOWREEL_CONTENT.holdCue}
-              </span>
-            </div>
-          )}
-
-          {/* Touch bottom-corner glass pill */}
-          {!isFinePointer && (
-            <div
-              aria-hidden="true"
-              className={cn(
-                "md:hidden pointer-events-none absolute bottom-4 start-4 z-30 flex items-center gap-2 rounded-full border border-white/15 bg-[#07080A]/70 px-3 py-1.5 text-[11px] font-medium text-[#F3F4F6] backdrop-blur-md transition-opacity duration-300",
-                hasUsedHold && !isHolding ? "opacity-45" : "opacity-95"
-              )}
-            >
-              <span
-                className={cn(
-                  "h-1.5 w-1.5 rounded-full",
-                  isHolding ? "bg-[#C084FC]" : "bg-white/60"
-                )}
-              />
-              <span dir={isHolding ? "ltr" : "rtl"}>
-                {isHolding
-                  ? SHOWREEL_CONTENT.slowMoLabel
-                  : SHOWREEL_CONTENT.holdCue}
-              </span>
-            </div>
-          )}
-
-          {/* Desktop CTA anchored bottom-center inside the inset frame */}
-          {!isMobileViewport && (
-            <footer
-              ref={bridgeRef}
-              className="absolute bottom-6 left-1/2 -translate-x-1/2 z-30 flex justify-center"
-            >
-              <button
-                type="button"
-                onClick={handleBridgeClick}
-                className="group inline-flex items-center gap-2 rounded-full bg-[#07080A]/75 hover:bg-[#07080A]/90 backdrop-blur-md border border-white/15 px-4 py-2 text-xs sm:text-sm font-medium text-[#F3F4F6] shadow-lg transition-colors cursor-pointer"
-              >
-                <span>{SHOWREEL_CONTENT.bridgeCta}</span>
-                <ArrowDownLeft
-                  size={15}
-                  weight="bold"
-                  className="transition-transform duration-300 group-hover:-translate-x-0.5 group-hover:translate-y-0.5"
-                />
-              </button>
-            </footer>
+            </video>
           )}
         </div>
-
-        {/* Mobile CTA centered directly below the 4:5 card */}
-        {isMobileViewport && (
-          <footer ref={bridgeRef} className="flex justify-center">
-            <button
-              type="button"
-              onClick={handleBridgeClick}
-              className="group inline-flex items-center gap-2 rounded-full bg-[#07080A]/75 hover:bg-[#07080A]/90 backdrop-blur-md border border-white/15 px-4 py-2 text-xs sm:text-sm font-medium text-[#F3F4F6] shadow-lg transition-colors cursor-pointer"
-            >
-              <span>{SHOWREEL_CONTENT.bridgeCta}</span>
-              <ArrowDownLeft
-                size={15}
-                weight="bold"
-                className="transition-transform duration-300 group-hover:-translate-x-0.5 group-hover:translate-y-0.5"
-              />
-            </button>
-          </footer>
-        )}
       </div>
     </section>
   );

@@ -2,7 +2,7 @@
 
 /**
  * @module src/components/ShowreelSection
- * @purpose Renders the #showreel section between #work and #contact with a Retina-aligned directional wave-mask Arabic particle reveal and press-and-hold 0.25x slow-motion 3D reel.
+ * @purpose Renders the #showreel section between #work and #contact with a Retina-aligned global mystery particle coalesce, RTL wind-sweep disperse, and press-and-hold 0.25x slow-motion 3D reel.
  * @deps react, lenis/react, @/src/content/showreel, @/src/lib/cn, @/src/lib/gsap
  * @invariants Never split Arabic characters in the DOM; resolve font metrics from hidden Readex Pro <h2>; use logical RTL utilities except physical coordinates required by cursor/canvas positioning; clean up GSAP via gsap.context().
  */
@@ -28,6 +28,8 @@ interface Particle {
   readonly ty: number;
   readonly sx: number;
   readonly sy: number;
+  readonly swirl: number;
+  readonly randDelay: number;
   readonly ex: number;
   readonly ey: number;
   readonly size: number;
@@ -122,8 +124,14 @@ function buildTextBitmapAndParticles(
     const tx = x + (rand4 - 0.5) * 2.4;
     const ty = y + (rand2 - 0.5) * 2.4;
 
-    const sx = (isMobile ? 65 : 110) + rand1 * (isMobile ? 150 : 270);
-    const sy = (rand2 - 0.5) * (isMobile ? 85 : 135);
+    // Wide randomized viewport scatter + subtle swirl & per-particle delay (independent of X).
+    const angle = rand1 * Math.PI * 2;
+    const radius = (isMobile ? 120 : 210) + rand3 * (isMobile ? 220 : 380);
+    const sx = Math.cos(angle) * radius;
+    const sy = Math.sin(angle) * radius * 0.72;
+    const swirl = (rand2 - 0.5) * (isMobile ? 95 : 165);
+    const randDelay = rand4 * 0.08;
+
     const ex = -((isMobile ? 100 : 170) + rand1 * (isMobile ? 170 : 310));
     const ey = (rand3 - 0.5) * (isMobile ? 105 : 175);
 
@@ -132,6 +140,8 @@ function buildTextBitmapAndParticles(
       ty,
       sx,
       sy,
+      swirl,
+      randDelay,
       ex,
       ey,
       size: 0.9 + rand2 * 1.2,
@@ -146,6 +156,7 @@ function buildTextBitmapAndParticles(
 export function ShowreelSection() {
   const lenis = useLenis();
   const sectionRef = useRef<HTMLElement | null>(null);
+  const bridgeRef = useRef<HTMLElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const measureRef = useRef<HTMLHeadingElement | null>(null);
@@ -223,46 +234,40 @@ export function ShowreelSection() {
     const particles = particlesRef.current;
 
     if (progress < 0.32) {
-      // Coalesce (0.00 -> 0.32): directional RTL gradient reveal + arriving dust fading into stroke.
-      const revealT = clamp01(progress / 0.32);
-      const waveX = maxX + feather - revealT * (maxX - minX + feather * 2);
+      // Coalesce (0.00 -> 0.32): global swirling dust cloud converging simultaneously,
+      // then snapping cleanly into the solid Readex Pro bitmap between 0.25 -> 0.32.
+      const solidReveal = smoothstep(0.25, 0.32, progress);
+      const particleFadeOut = 1 - solidReveal;
 
-      maskedCtx.save();
-      maskedCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      maskedCtx.globalCompositeOperation = "source-over";
-      maskedCtx.clearRect(0, 0, width, height);
-      maskedCtx.drawImage(textCanvas, 0, 0, width, height);
-      maskedCtx.globalCompositeOperation = "destination-in";
+      if (particleFadeOut > 0.01) {
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          const localT = clamp01(
+            (progress - p.randDelay) / (0.31 - p.randDelay)
+          );
+          if (localT <= 0.005) continue;
 
-      const grad = maskedCtx.createLinearGradient(
-        waveX - feather,
-        0,
-        waveX + feather,
-        0
-      );
-      grad.addColorStop(0, "rgba(255, 255, 255, 0)");
-      grad.addColorStop(1, "rgba(255, 255, 255, 1)");
-      maskedCtx.fillStyle = grad;
-      maskedCtx.fillRect(0, 0, width, height);
-      maskedCtx.restore();
+          const eased = easeOutCubic(localT);
+          const swirlOffset = Math.sin(localT * Math.PI) * p.swirl;
+          const x = p.tx + p.sx * (1 - eased) + swirlOffset * 0.45;
+          const y = p.ty + p.sy * (1 - eased) + swirlOffset;
+          const alpha = smoothstep(0, 0.14, localT) * particleFadeOut;
 
-      ctx.drawImage(maskedCanvas, 0, 0, width, height);
+          if (alpha <= 0.02) continue;
+          ctx.fillStyle = `rgba(243, 244, 246, ${alpha.toFixed(3)})`;
+          ctx.fillRect(x, y, p.size, p.size);
+        }
+      }
 
-      for (let i = 0; i < particles.length; i++) {
-        const p = particles[i];
-        const delay = p.normFromRight * 0.18;
-        const localT = clamp01((progress - delay) / 0.14);
-        if (localT <= 0.01 || localT >= 0.99) continue;
-
-        const eased = easeOutCubic(localT);
-        const x = p.tx + p.sx * (1 - eased);
-        const y = p.ty + p.sy * (1 - eased);
-        const alpha =
-          smoothstep(0, 0.25, localT) * (1 - smoothstep(0.68, 1, localT));
-
-        if (alpha <= 0.02) continue;
-        ctx.fillStyle = `rgba(243, 244, 246, ${alpha.toFixed(3)})`;
-        ctx.fillRect(x, y, p.size, p.size);
+      if (solidReveal > 0.01) {
+        const blurPx = (1 - solidReveal) * 3;
+        ctx.save();
+        ctx.globalAlpha = solidReveal;
+        if ("filter" in ctx) {
+          ctx.filter = blurPx > 0.05 ? `blur(${blurPx.toFixed(2)}px)` : "none";
+        }
+        ctx.drawImage(textCanvas, 0, 0, width, height);
+        ctx.restore();
       }
 
       ctx.restore();
@@ -386,11 +391,15 @@ export function ShowreelSection() {
 
   // Single pinned ScrollTrigger sequence (scrub: 0.6, runway ~200vh).
   useEffect(() => {
+    if (isMobileViewport === null) return;
     const section = sectionRef.current;
     const stage = stageRef.current;
     const measureEl = measureRef.current;
     const videoStage = videoStageRef.current;
-    if (!section || !stage || !measureEl || !videoStage) return;
+    const bridgeEl = bridgeRef.current;
+    if (!section || !stage || !measureEl || !videoStage || !bridgeEl) {
+      return;
+    }
 
     const reducedMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)"
@@ -399,7 +408,13 @@ export function ShowreelSection() {
     const ctx = gsap.context(() => {
       if (reducedMotion) {
         gsap.set(measureEl, { opacity: 1 });
-        gsap.set(videoStage, { opacity: 0, scale: 1, filter: "blur(0px)" });
+        gsap.set(bridgeEl, { opacity: 0 });
+        gsap.set(videoStage, {
+          opacity: 0,
+          scale: 1,
+          filter: "blur(0px)",
+          transformOrigin: "center center",
+        });
 
         const tl = gsap.timeline({
           scrollTrigger: {
@@ -418,19 +433,19 @@ export function ShowreelSection() {
           },
         });
 
-        tl.to(measureEl, { opacity: 0, duration: 0.3 }, 0.35).to(
-          videoStage,
-          { opacity: 1, duration: 0.4 },
-          0.5
-        );
+        tl.to(measureEl, { opacity: 0, duration: 0.3 }, 0.35)
+          .to(videoStage, { opacity: 1, duration: 0.4 }, 0.5)
+          .to(bridgeEl, { opacity: 1, duration: 0.3 }, 0.55);
         return;
       }
 
       gsap.set(measureEl, { opacity: 0 });
+      gsap.set(bridgeEl, { opacity: 0 });
       gsap.set(videoStage, {
         opacity: 0,
         scale: 0.92,
         filter: "blur(12px)",
+        transformOrigin: "center center",
       });
 
       const tl = gsap.timeline({
@@ -458,25 +473,40 @@ export function ShowreelSection() {
         },
       });
 
-      // 0.60 - 1.00: Overlapping Reel Bloom
+      // 0.60 - 1.00: Overlapping Reel Bloom + 0.65 - 0.90: Bottom bridge CTA reveal
       tl.fromTo(
         videoStage,
-        { scale: 0.92, opacity: 0, filter: "blur(12px)" },
+        {
+          scale: 0.92,
+          opacity: 0,
+          filter: "blur(12px)",
+          transformOrigin: "center center",
+        },
         {
           scale: 1,
           opacity: 1,
           filter: "blur(0px)",
+          transformOrigin: "center center",
           duration: 0.4,
           ease: "power2.out",
         },
         0.60
+      ).fromTo(
+        bridgeEl,
+        { opacity: 0 },
+        {
+          opacity: 1,
+          duration: 0.25,
+          ease: "power2.out",
+        },
+        0.65
       );
     }, sectionRef);
 
     return () => {
       ctx.revert();
     };
-  }, [drawFrame]);
+  }, [drawFrame, isMobileViewport]);
 
   // Lazy-load & play/pause video via IntersectionObserver.
   useEffect(() => {
@@ -570,6 +600,7 @@ export function ShowreelSection() {
       const x = e.clientX - rect.left;
       const y = e.clientY - rect.top;
       cursorPillRef.current.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -135%)`;
+      setIsCursorInside(true);
     },
     [isFinePointer]
   );
@@ -591,36 +622,35 @@ export function ShowreelSection() {
       ref={sectionRef}
       dir="rtl"
       aria-label={SHOWREEL_CONTENT.sectionAriaLabel}
-      className="relative z-10 h-screen w-full overflow-hidden bg-[#07080A] text-[#F3F4F6] flex flex-col justify-between px-4 sm:px-6 md:px-10 py-6 sm:py-8"
+      className="relative z-10 h-[100svh] w-full overflow-hidden bg-[#07080A] text-[#F3F4F6]"
     >
-      {/* Top editorial hairline & eyebrow */}
-      <header className="relative z-20 mx-auto w-full max-w-6xl">
-        <div className="h-px w-full bg-gradient-to-r from-transparent via-white/15 to-transparent mb-4" />
-        <p className="text-xs sm:text-sm font-medium text-white/55 text-start">
-          {SHOWREEL_CONTENT.eyebrow}
-        </p>
-      </header>
-
-      {/* Center pinned stage: Directional Wave-Mask Canvas + Hidden Font-Measure <h2> + Video Bloom */}
+      {/* Particle Canvas + Hidden Font-Measure <h2> */}
       <div
         ref={stageRef}
-        className="relative flex-1 w-full max-w-6xl mx-auto flex items-center justify-center my-3"
+        className="pointer-events-none absolute inset-0 flex items-center justify-center z-10"
       >
         <canvas
           ref={canvasRef}
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 h-full w-full z-10"
+          className="pointer-events-none absolute inset-0 h-full w-full"
         />
 
         {/* Kept visually hidden except under prefers-reduced-motion; used to resolve exact Next.js Readex Pro font metrics */}
         <h2
           ref={measureRef}
-          className="pointer-events-none relative z-10 text-center font-bold text-[#F3F4F6] text-[clamp(2rem,6.5vw,5.25rem)] leading-[1.2] px-4 opacity-0 select-none"
+          className="pointer-events-none relative max-w-6xl text-center font-bold text-[#F3F4F6] text-[clamp(2rem,6.5vw,5.25rem)] leading-[1.2] px-4 opacity-0 select-none"
         >
           {SHOWREEL_CONTENT.phrase}
         </h2>
+      </div>
 
-        {/* Video Stage */}
+      {/* Unified Stage: Mobile (4:5 centered + CTA below) / Desktop (#work exact p-3 md:p-4 inset frame + bottom-center CTA) */}
+      <div
+        className={cn(
+          "absolute inset-0 z-20 flex flex-col items-center justify-center",
+          isMobileViewport ? "p-3 pt-20 pb-6 gap-5" : "p-3 md:p-4"
+        )}
+      >
         <div
           ref={videoStageRef}
           onPointerDown={startSlowMo}
@@ -629,17 +659,16 @@ export function ShowreelSection() {
             setIsCursorInside(false);
             stopSlowMo();
           }}
-          onPointerEnter={() => setIsCursorInside(true)}
           onPointerCancel={stopSlowMo}
           onPointerMove={handleVideoPointerMove}
           onContextMenu={(e) => e.preventDefault()}
           style={{ touchAction: "pan-y" }}
           className={cn(
-            "absolute z-20 overflow-hidden rounded-[22px] sm:rounded-[28px] bg-[#07080A] ring-1 ring-inset ring-white/10 shadow-[0_32px_90px_rgba(0,0,0,0.75)] select-none",
+            "relative overflow-hidden bg-[#07080A] border border-white/10 shadow-2xl select-none",
             isFinePointer ? "cursor-none" : "cursor-pointer",
             isMobileViewport
-              ? "w-full max-w-[400px] aspect-[4/5]"
-              : "w-full max-w-5xl aspect-video"
+              ? "w-full max-w-[420px] aspect-[4/5] rounded-2xl"
+              : "w-full h-full rounded-[24px]"
           )}
         >
           <div ref={videoScaleRef} className="h-full w-full">
@@ -669,7 +698,7 @@ export function ShowreelSection() {
             )}
           </div>
 
-          {/* Desktop floating cursor pill (pointer: fine) */}
+          {/* Desktop floating cursor pill (pointer: fine) — hidden until pointermove */}
           {isFinePointer && (
             <div
               ref={cursorPillRef}
@@ -698,7 +727,7 @@ export function ShowreelSection() {
             <div
               aria-hidden="true"
               className={cn(
-                "pointer-events-none absolute bottom-4 start-4 z-30 flex items-center gap-2 rounded-full border border-white/15 bg-[#07080A]/70 px-3 py-1.5 text-[11px] font-medium text-[#F3F4F6] backdrop-blur-md transition-opacity duration-300",
+                "md:hidden pointer-events-none absolute bottom-4 start-4 z-30 flex items-center gap-2 rounded-full border border-white/15 bg-[#07080A]/70 px-3 py-1.5 text-[11px] font-medium text-[#F3F4F6] backdrop-blur-md transition-opacity duration-300",
                 hasUsedHold && !isHolding ? "opacity-45" : "opacity-95"
               )}
             >
@@ -715,24 +744,47 @@ export function ShowreelSection() {
               </span>
             </div>
           )}
-        </div>
-      </div>
 
-      {/* Bottom bridge CTA to #contact */}
-      <footer className="relative z-20 mx-auto w-full max-w-6xl flex justify-center">
-        <button
-          type="button"
-          onClick={handleBridgeClick}
-          className="group inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-xs sm:text-sm font-medium text-white/70 hover:text-white hover:border-white/25 transition-colors cursor-pointer"
-        >
-          <span>{SHOWREEL_CONTENT.bridgeCta}</span>
-          <ArrowDownLeft
-            size={15}
-            weight="bold"
-            className="transition-transform duration-300 group-hover:-translate-x-0.5 group-hover:translate-y-0.5"
-          />
-        </button>
-      </footer>
+          {/* Desktop CTA anchored bottom-center inside the inset frame */}
+          {!isMobileViewport && (
+            <footer
+              ref={bridgeRef}
+              className="absolute bottom-6 left-1/2 -translate-x-1/2 z-30 flex justify-center"
+            >
+              <button
+                type="button"
+                onClick={handleBridgeClick}
+                className="group inline-flex items-center gap-2 rounded-full bg-[#07080A]/75 hover:bg-[#07080A]/90 backdrop-blur-md border border-white/15 px-4 py-2 text-xs sm:text-sm font-medium text-[#F3F4F6] shadow-lg transition-colors cursor-pointer"
+              >
+                <span>{SHOWREEL_CONTENT.bridgeCta}</span>
+                <ArrowDownLeft
+                  size={15}
+                  weight="bold"
+                  className="transition-transform duration-300 group-hover:-translate-x-0.5 group-hover:translate-y-0.5"
+                />
+              </button>
+            </footer>
+          )}
+        </div>
+
+        {/* Mobile CTA centered directly below the 4:5 card */}
+        {isMobileViewport && (
+          <footer ref={bridgeRef} className="flex justify-center">
+            <button
+              type="button"
+              onClick={handleBridgeClick}
+              className="group inline-flex items-center gap-2 rounded-full bg-[#07080A]/75 hover:bg-[#07080A]/90 backdrop-blur-md border border-white/15 px-4 py-2 text-xs sm:text-sm font-medium text-[#F3F4F6] shadow-lg transition-colors cursor-pointer"
+            >
+              <span>{SHOWREEL_CONTENT.bridgeCta}</span>
+              <ArrowDownLeft
+                size={15}
+                weight="bold"
+                className="transition-transform duration-300 group-hover:-translate-x-0.5 group-hover:translate-y-0.5"
+              />
+            </button>
+          </footer>
+        )}
+      </div>
     </section>
   );
 }

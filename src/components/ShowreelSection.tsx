@@ -644,11 +644,11 @@ export function ShowreelSection() {
         </h2>
       </div>
 
-      {/* Unified Stage: Mobile (4:5 centered + CTA below) / Desktop (#work exact p-3 md:p-4 inset frame + bottom-center CTA) */}
+      {/* Unified Stage: Mobile (2:3 centered + CTA below) / Desktop (#work exact p-3 md:p-4 inset frame + bottom-center CTA) */}
       <div
         className={cn(
           "absolute inset-0 z-20 flex flex-col items-center justify-center",
-          isMobileViewport ? "p-3 pt-20 pb-6 gap-5" : "p-3 md:p-4"
+          isMobileViewport ? "p-3 pt-20 pb-6 gap-4" : "p-3 md:p-4"
         )}
       >
         <div
@@ -667,7 +667,7 @@ export function ShowreelSection() {
             "relative overflow-hidden bg-[#07080A] border border-white/10 shadow-2xl select-none",
             isFinePointer ? "cursor-none" : "cursor-pointer",
             isMobileViewport
-              ? "w-full max-w-[420px] aspect-[4/5] rounded-2xl"
+              ? "w-full max-w-[440px] max-h-[72svh] aspect-[2/3] rounded-2xl"
               : "w-full h-full rounded-[24px]"
           )}
         >
@@ -676,7 +676,7 @@ export function ShowreelSection() {
               <video
                 ref={videoRef}
                 aria-label={SHOWREEL_CONTENT.videoAriaLabel}
-                className="h-full w-full object-cover"
+                className="h-full w-full object-cover object-center"
                 preload="none"
                 muted
                 loop

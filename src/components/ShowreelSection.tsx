@@ -2,9 +2,9 @@
 
 /**
  * @module src/components/ShowreelSection
- * @purpose Renders the #showreel section between #work and #contact with a scrubbed Arabic particle-dissolve reveal and press-and-hold 0.25x slow-motion 3D reel.
+ * @purpose Renders the #showreel section between #work and #contact with a Retina-aligned directional wave-mask Arabic particle reveal and press-and-hold 0.25x slow-motion 3D reel.
  * @deps react, lenis/react, @/src/content/showreel, @/src/lib/cn, @/src/lib/gsap
- * @invariants Never split Arabic characters in the DOM; use logical RTL utilities except physical coordinates required by cursor/canvas positioning; clean up GSAP via gsap.context().
+ * @invariants Never split Arabic characters in the DOM; resolve font metrics from hidden Readex Pro <h2>; use logical RTL utilities except physical coordinates required by cursor/canvas positioning; clean up GSAP via gsap.context().
  */
 import {
   type PointerEvent as ReactPointerEvent,
@@ -31,88 +31,116 @@ interface Particle {
   readonly ex: number;
   readonly ey: number;
   readonly size: number;
-  readonly normX: number;
+  readonly normFromRight: number;
   readonly violetMix: number;
+}
+
+interface TextMetricsBounds {
+  readonly minX: number;
+  readonly maxX: number;
 }
 
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
 const easeOutCubic = (t: number): number => 1 - Math.pow(1 - t, 3);
 const easeInCubic = (t: number): number => t * t * t;
+const smoothstep = (edge0: number, edge1: number, x: number): number => {
+  const t = clamp01((x - edge0) / (edge1 - edge0));
+  return t * t * (3 - 2 * t);
+};
 
-function samplePhraseParticles(
+function buildTextBitmapAndParticles(
+  textCanvas: HTMLCanvasElement,
+  measureEl: HTMLElement,
   width: number,
   height: number,
+  dpr: number,
   isMobile: boolean
-): Particle[] {
-  if (width <= 0 || height <= 0) return [];
+): { particles: Particle[]; bounds: TextMetricsBounds } {
+  if (width <= 0 || height <= 0) {
+    return { particles: [], bounds: { minX: 0, maxX: width } };
+  }
 
-  const offscreen = document.createElement("canvas");
-  offscreen.width = Math.floor(width);
-  offscreen.height = Math.floor(height);
-  const ctx = offscreen.getContext("2d", { willReadFrequently: true });
-  if (!ctx) return [];
+  textCanvas.width = Math.floor(width * dpr);
+  textCanvas.height = Math.floor(height * dpr);
 
-  const computedFont =
-    window.getComputedStyle(document.body).fontFamily ||
-    "'Readex Pro', sans-serif";
-  const fontSize = isMobile
-    ? Math.min(Math.max(width * 0.095, 28), 46)
-    : Math.min(Math.max(width * 0.068, 36), 86);
+  const ctx = textCanvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) {
+    return { particles: [], bounds: { minX: 0, maxX: width } };
+  }
 
-  ctx.clearRect(0, 0, offscreen.width, offscreen.height);
-  ctx.font = `700 ${fontSize}px ${computedFont}`;
+  const cs = window.getComputedStyle(measureEl);
+
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+  ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
   ctx.direction = "rtl";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillStyle = "#FFFFFF";
-  ctx.fillText(SHOWREEL_CONTENT.phrase, offscreen.width / 2, offscreen.height / 2);
+  ctx.fillStyle = "#F3F4F6";
+  ctx.fillText(SHOWREEL_CONTENT.phrase, width / 2, height / 2);
 
-  const { data } = ctx.getImageData(0, 0, offscreen.width, offscreen.height);
+  const pixelW = textCanvas.width;
+  const pixelH = textCanvas.height;
+  const { data } = ctx.getImageData(0, 0, pixelW, pixelH);
+
   const opaqueCoords: Array<{ x: number; y: number }> = [];
+  let minX = width;
+  let maxX = 0;
 
-  // Pre-scan with step=2 to keep sampling fast on high-res viewports.
-  for (let y = 0; y < offscreen.height; y += 2) {
-    for (let x = 0; x < offscreen.width; x += 2) {
-      const alpha = data[(y * offscreen.width + x) * 4 + 3];
-      if (alpha > 96) {
+  const scanStep = Math.max(2, Math.round(2 * dpr));
+  for (let py = 0; py < pixelH; py += scanStep) {
+    for (let px = 0; px < pixelW; px += scanStep) {
+      const alpha = data[(py * pixelW + px) * 4 + 3];
+      if (alpha > 80) {
+        const x = px / dpr;
+        const y = py / dpr;
         opaqueCoords.push({ x, y });
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
       }
     }
   }
 
-  if (opaqueCoords.length === 0) return [];
+  if (opaqueCoords.length === 0 || maxX <= minX) {
+    return { particles: [], bounds: { minX: 0, maxX: width } };
+  }
 
-  const targetCount = isMobile ? 850 : 1800;
+  const targetCount = isMobile ? 850 : 1850;
   const stride = Math.max(1, Math.floor(opaqueCoords.length / targetCount));
+  const spanX = Math.max(1, maxX - minX);
   const particles: Particle[] = [];
 
   for (let i = 0; i < opaqueCoords.length; i += stride) {
     const { x, y } = opaqueCoords[i];
-    // Deterministic pseudo-random variance per coordinate so resize stays stable.
     const seed = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
     const rand1 = seed - Math.floor(seed);
-    const rand2 = (seed * 1.37) - Math.floor(seed * 1.37);
-    const rand3 = (seed * 2.19) - Math.floor(seed * 2.19);
+    const rand2 = seed * 1.37 - Math.floor(seed * 1.37);
+    const rand3 = seed * 2.19 - Math.floor(seed * 2.19);
+    const rand4 = seed * 3.73 - Math.floor(seed * 3.73);
 
-    const sx = (isMobile ? 70 : 120) + rand1 * (isMobile ? 160 : 280);
-    const sy = (rand2 - 0.5) * (isMobile ? 90 : 140);
-    const ex = -((isMobile ? 110 : 180) + rand1 * (isMobile ? 180 : 320));
-    const ey = (rand3 - 0.5) * (isMobile ? 110 : 180);
+    // Slight organic jitter (±1.2px) breaks rigid grid alignment.
+    const tx = x + (rand4 - 0.5) * 2.4;
+    const ty = y + (rand2 - 0.5) * 2.4;
+
+    const sx = (isMobile ? 65 : 110) + rand1 * (isMobile ? 150 : 270);
+    const sy = (rand2 - 0.5) * (isMobile ? 85 : 135);
+    const ex = -((isMobile ? 100 : 170) + rand1 * (isMobile ? 170 : 310));
+    const ey = (rand3 - 0.5) * (isMobile ? 105 : 175);
 
     particles.push({
-      tx: x,
-      ty: y,
+      tx,
+      ty,
       sx,
       sy,
       ex,
       ey,
-      size: isMobile ? 1.1 + rand2 * 1.0 : 1.25 + rand2 * 1.25,
-      normX: clamp01(x / offscreen.width),
+      size: 0.9 + rand2 * 1.2,
+      normFromRight: clamp01((maxX - tx) / spanX),
       violetMix: 0.45 + rand3 * 0.55,
     });
   }
 
-  return particles;
+  return { particles, bounds: { minX, maxX } };
 }
 
 export function ShowreelSection() {
@@ -120,13 +148,16 @@ export function ShowreelSection() {
   const sectionRef = useRef<HTMLElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const phraseRef = useRef<HTMLHeadingElement | null>(null);
+  const measureRef = useRef<HTMLHeadingElement | null>(null);
   const videoStageRef = useRef<HTMLDivElement | null>(null);
   const videoScaleRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const cursorPillRef = useRef<HTMLDivElement | null>(null);
 
+  const textCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const maskedTextCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const particlesRef = useRef<Particle[]>([]);
+  const boundsRef = useRef<TextMetricsBounds>({ minX: 0, maxX: 0 });
   const progressRef = useRef(0);
   const hasPlayedOnceRef = useRef(false);
   const rateTweenRef = useRef<gsap.core.Tween | null>(null);
@@ -157,113 +188,191 @@ export function ShowreelSection() {
     };
   }, []);
 
-  const drawParticles = useCallback((progress: number) => {
+  const drawFrame = useCallback((progress: number) => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    const textCanvas = textCanvasRef.current;
+    const maskedCanvas = maskedTextCanvasRef.current;
+    if (!canvas || !textCanvas || !maskedCanvas) return;
+
     const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+    const maskedCtx = maskedCanvas.getContext("2d");
+    if (!ctx || !maskedCtx) return;
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const width = canvas.width / dpr;
     const height = canvas.height / dpr;
+    const { minX, maxX } = boundsRef.current;
+    const feather = Math.max(48, (maxX - minX) * 0.14);
 
     ctx.save();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
 
-    if (progress > 0.78) {
+    if (progress >= 0.78) {
       ctx.restore();
       return;
     }
 
-    // Crossfade canvas out during "The Breath" (0.30..0.48) so crisp <h2> takes over.
-    let layerAlpha = 1;
-    if (progress > 0.30 && progress < 0.48) {
-      if (progress <= 0.35) {
-        layerAlpha = 1 - clamp01((progress - 0.30) / 0.05);
-      } else if (progress >= 0.43) {
-        layerAlpha = clamp01((progress - 0.43) / 0.05);
-      } else {
-        layerAlpha = 0;
-      }
-    }
-
-    if (layerAlpha <= 0.01) {
+    // 0.32 -> 0.48: "The Breath" — crisp solid bitmap only, zero particles.
+    if (progress >= 0.32 && progress < 0.48) {
+      ctx.drawImage(textCanvas, 0, 0, width, height);
       ctx.restore();
       return;
     }
 
     const particles = particlesRef.current;
-    for (let i = 0; i < particles.length; i++) {
-      const p = particles[i];
-      let x = p.tx;
-      let y = p.ty;
-      let alpha = 1;
-      let violetT = 0;
 
-      if (progress <= 0.30) {
-        // 0.00 - 0.30: RTL directional breeze coalesce
-        const delay = (1 - p.normX) * 0.14;
-        const localT = clamp01((progress - delay) / 0.16);
+    if (progress < 0.32) {
+      // Coalesce (0.00 -> 0.32): directional RTL gradient reveal + arriving dust fading into stroke.
+      const revealT = clamp01(progress / 0.32);
+      const waveX = maxX + feather - revealT * (maxX - minX + feather * 2);
+
+      maskedCtx.save();
+      maskedCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      maskedCtx.globalCompositeOperation = "source-over";
+      maskedCtx.clearRect(0, 0, width, height);
+      maskedCtx.drawImage(textCanvas, 0, 0, width, height);
+      maskedCtx.globalCompositeOperation = "destination-in";
+
+      const grad = maskedCtx.createLinearGradient(
+        waveX - feather,
+        0,
+        waveX + feather,
+        0
+      );
+      grad.addColorStop(0, "rgba(255, 255, 255, 0)");
+      grad.addColorStop(1, "rgba(255, 255, 255, 1)");
+      maskedCtx.fillStyle = grad;
+      maskedCtx.fillRect(0, 0, width, height);
+      maskedCtx.restore();
+
+      ctx.drawImage(maskedCanvas, 0, 0, width, height);
+
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        const delay = p.normFromRight * 0.18;
+        const localT = clamp01((progress - delay) / 0.14);
+        if (localT <= 0.01 || localT >= 0.99) continue;
+
         const eased = easeOutCubic(localT);
-        x = p.tx + p.sx * (1 - eased);
-        y = p.ty + p.sy * (1 - eased);
-        alpha = eased;
-      } else if (progress >= 0.48) {
-        // 0.48 - 0.78: RTL directional sweep disperse + #F3F4F6 -> #C084FC shift
-        const delay = (1 - p.normX) * 0.12;
-        const localT = clamp01((progress - 0.48 - delay) / 0.18);
-        const eased = easeInCubic(localT);
-        x = p.tx + p.ex * eased;
-        y = p.ty + p.ey * eased;
-        alpha = 1 - eased;
-        violetT = eased * p.violetMix;
+        const x = p.tx + p.sx * (1 - eased);
+        const y = p.ty + p.sy * (1 - eased);
+        const alpha =
+          smoothstep(0, 0.25, localT) * (1 - smoothstep(0.68, 1, localT));
+
+        if (alpha <= 0.02) continue;
+        ctx.fillStyle = `rgba(243, 244, 246, ${alpha.toFixed(3)})`;
+        ctx.fillRect(x, y, p.size, p.size);
       }
 
-      const finalAlpha = alpha * layerAlpha;
-      if (finalAlpha <= 0.02) continue;
+      ctx.restore();
+      return;
+    }
 
+    // Disperse (0.48 -> 0.78): directional RTL gradient erosion + launching dust shifting to violet.
+    const erodeT = clamp01((progress - 0.48) / 0.26);
+    const waveX = maxX + feather - erodeT * (maxX - minX + feather * 2);
+
+    maskedCtx.save();
+    maskedCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    maskedCtx.globalCompositeOperation = "source-over";
+    maskedCtx.clearRect(0, 0, width, height);
+    maskedCtx.drawImage(textCanvas, 0, 0, width, height);
+    maskedCtx.globalCompositeOperation = "destination-in";
+
+    const grad = maskedCtx.createLinearGradient(
+      waveX - feather,
+      0,
+      waveX + feather,
+      0
+    );
+    grad.addColorStop(0, "rgba(255, 255, 255, 1)");
+    grad.addColorStop(1, "rgba(255, 255, 255, 0)");
+    maskedCtx.fillStyle = grad;
+    maskedCtx.fillRect(0, 0, width, height);
+    maskedCtx.restore();
+
+    ctx.drawImage(maskedCanvas, 0, 0, width, height);
+
+    for (let i = 0; i < particles.length; i++) {
+      const p = particles[i];
+      const delay = p.normFromRight * 0.16;
+      const localT = clamp01((progress - 0.48 - delay) / 0.14);
+      if (localT <= 0.01 || localT >= 0.99) continue;
+
+      const eased = easeInCubic(localT);
+      const x = p.tx + p.ex * eased;
+      const y = p.ty + p.ey * eased;
+      const alpha =
+        smoothstep(0, 0.18, localT) * (1 - smoothstep(0.65, 1, localT));
+
+      if (alpha <= 0.02) continue;
+
+      const violetT = eased * p.violetMix;
       const r = Math.round(243 + (192 - 243) * violetT);
       const g = Math.round(244 + (132 - 244) * violetT);
       const b = Math.round(246 + (252 - 246) * violetT);
 
-      ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${finalAlpha.toFixed(3)})`;
+      ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha.toFixed(3)})`;
       ctx.fillRect(x, y, p.size, p.size);
     }
 
     ctx.restore();
   }, []);
 
-  // Build & re-sample particle field after fonts load and on debounced resize.
+  // Build Retina textCanvas, maskedTextCanvas, and particle field after fonts load & on resize.
   useEffect(() => {
     if (isMobileViewport === null) return;
     let cancelled = false;
     let resizeTimer: number | null = null;
 
-    const rebuildParticles = async () => {
+    if (!textCanvasRef.current) {
+      textCanvasRef.current = document.createElement("canvas");
+    }
+    if (!maskedTextCanvasRef.current) {
+      maskedTextCanvasRef.current = document.createElement("canvas");
+    }
+
+    const rebuildBitmaps = async () => {
       await document.fonts.ready;
       if (cancelled) return;
 
       const stage = stageRef.current;
       const canvas = canvasRef.current;
-      if (!stage || !canvas) return;
+      const measureEl = measureRef.current;
+      const textCanvas = textCanvasRef.current;
+      const maskedCanvas = maskedTextCanvasRef.current;
+      if (!stage || !canvas || !measureEl || !textCanvas || !maskedCanvas) {
+        return;
+      }
 
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const w = stage.clientWidth;
       const h = stage.clientHeight;
       canvas.width = Math.floor(w * dpr);
       canvas.height = Math.floor(h * dpr);
+      maskedCanvas.width = Math.floor(w * dpr);
+      maskedCanvas.height = Math.floor(h * dpr);
 
-      particlesRef.current = samplePhraseParticles(w, h, isMobileViewport);
-      drawParticles(progressRef.current);
+      const { particles, bounds } = buildTextBitmapAndParticles(
+        textCanvas,
+        measureEl,
+        w,
+        h,
+        dpr,
+        isMobileViewport
+      );
+      particlesRef.current = particles;
+      boundsRef.current = bounds;
+      drawFrame(progressRef.current);
     };
 
-    void rebuildParticles();
+    void rebuildBitmaps();
 
     const handleResize = () => {
       if (resizeTimer !== null) window.clearTimeout(resizeTimer);
       resizeTimer = window.setTimeout(() => {
-        void rebuildParticles();
+        void rebuildBitmaps();
       }, 180);
     };
 
@@ -273,15 +382,15 @@ export function ShowreelSection() {
       if (resizeTimer !== null) window.clearTimeout(resizeTimer);
       window.removeEventListener("resize", handleResize);
     };
-  }, [drawParticles, isMobileViewport]);
+  }, [drawFrame, isMobileViewport]);
 
   // Single pinned ScrollTrigger sequence (scrub: 0.6, runway ~200vh).
   useEffect(() => {
     const section = sectionRef.current;
     const stage = stageRef.current;
-    const phrase = phraseRef.current;
+    const measureEl = measureRef.current;
     const videoStage = videoStageRef.current;
-    if (!section || !stage || !phrase || !videoStage) return;
+    if (!section || !stage || !measureEl || !videoStage) return;
 
     const reducedMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)"
@@ -289,7 +398,7 @@ export function ShowreelSection() {
 
     const ctx = gsap.context(() => {
       if (reducedMotion) {
-        gsap.set(phrase, { opacity: 1 });
+        gsap.set(measureEl, { opacity: 1 });
         gsap.set(videoStage, { opacity: 0, scale: 1, filter: "blur(0px)" });
 
         const tl = gsap.timeline({
@@ -309,7 +418,7 @@ export function ShowreelSection() {
           },
         });
 
-        tl.to(phrase, { opacity: 0, duration: 0.3 }, 0.35).to(
+        tl.to(measureEl, { opacity: 0, duration: 0.3 }, 0.35).to(
           videoStage,
           { opacity: 1, duration: 0.4 },
           0.5
@@ -317,7 +426,7 @@ export function ShowreelSection() {
         return;
       }
 
-      gsap.set(phrase, { opacity: 0 });
+      gsap.set(measureEl, { opacity: 0 });
       gsap.set(videoStage, {
         opacity: 0,
         scale: 0.92,
@@ -335,7 +444,7 @@ export function ShowreelSection() {
           invalidateOnRefresh: true,
           onUpdate: (self) => {
             progressRef.current = self.progress;
-            drawParticles(self.progress);
+            drawFrame(self.progress);
 
             if (self.progress >= 0.62 && !hasPlayedOnceRef.current) {
               hasPlayedOnceRef.current = true;
@@ -349,33 +458,25 @@ export function ShowreelSection() {
         },
       });
 
-      // 0.30 - 0.48: "The Breath" crisp <h2> crossfade
+      // 0.60 - 1.00: Overlapping Reel Bloom
       tl.fromTo(
-        phrase,
-        { opacity: 0 },
-        { opacity: 1, duration: 0.05, ease: "none" },
-        0.30
-      )
-        .to(phrase, { opacity: 0, duration: 0.05, ease: "none" }, 0.43)
-        // 0.60 - 1.00: Overlapping Reel Bloom
-        .fromTo(
-          videoStage,
-          { scale: 0.92, opacity: 0, filter: "blur(12px)" },
-          {
-            scale: 1,
-            opacity: 1,
-            filter: "blur(0px)",
-            duration: 0.4,
-            ease: "power2.out",
-          },
-          0.60
-        );
+        videoStage,
+        { scale: 0.92, opacity: 0, filter: "blur(12px)" },
+        {
+          scale: 1,
+          opacity: 1,
+          filter: "blur(0px)",
+          duration: 0.4,
+          ease: "power2.out",
+        },
+        0.60
+      );
     }, sectionRef);
 
     return () => {
       ctx.revert();
     };
-  }, [drawParticles]);
+  }, [drawFrame]);
 
   // Lazy-load & play/pause video via IntersectionObserver.
   useEffect(() => {
@@ -500,7 +601,7 @@ export function ShowreelSection() {
         </p>
       </header>
 
-      {/* Center pinned stage: Particle Canvas + Crisp <h2> + Overlapping Video Bloom */}
+      {/* Center pinned stage: Directional Wave-Mask Canvas + Hidden Font-Measure <h2> + Video Bloom */}
       <div
         ref={stageRef}
         className="relative flex-1 w-full max-w-6xl mx-auto flex items-center justify-center my-3"
@@ -511,9 +612,10 @@ export function ShowreelSection() {
           className="pointer-events-none absolute inset-0 h-full w-full z-10"
         />
 
+        {/* Kept visually hidden except under prefers-reduced-motion; used to resolve exact Next.js Readex Pro font metrics */}
         <h2
-          ref={phraseRef}
-          className="pointer-events-none relative z-10 text-center font-bold text-[#F3F4F6] text-[clamp(2rem,6.5vw,5.25rem)] leading-[1.2] px-4 select-none"
+          ref={measureRef}
+          className="pointer-events-none relative z-10 text-center font-bold text-[#F3F4F6] text-[clamp(2rem,6.5vw,5.25rem)] leading-[1.2] px-4 opacity-0 select-none"
         >
           {SHOWREEL_CONTENT.phrase}
         </h2>
